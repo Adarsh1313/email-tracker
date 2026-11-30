@@ -66,3 +66,9 @@ Agreed in grilling. These override the spec where they conflict.
 - **Portfolio (later):** no redirect. Append an opaque per-email token to the link on the portfolio's own domain (`?r=<token>`). The portfolio page sends a visit beacon to the Worker, tied to that email. No PII in the URL. A custom tracking domain is only needed if redirects come back.
 - **Not possible:** knowing who "logged in" from an email. A visit can only be tied to the email/recipient token, not to an identity.
 - Reverses nothing in `CLAUDE.md`: "no click tracking or link rewriting in v1" still holds.
+
+## Hub sync (2026-12-05)
+- Optional push of email summaries (recipient, company, subject, thread, sent, first open, last activity, open count, replied, bounced) to Adarsh's private Inspiration hub, straight from the extension with a scoped agent token (cold-email scope). Off until a hub address and token are set.
+- The Tracker Worker is untouched and still stores no names, addresses or subjects.
+- Pushed after each open sync (at most every 10 minutes) and on "Sync now"; seed tests and emails older than 90 days are left out. A failed push retries everything next time.
+- Host access is optional and requested only for the hub origin (Settings → Test hub).

@@ -1,5 +1,6 @@
 // Background service worker: token registration, local records, sync.
 import { newToken, pixelUrl } from "./core/pixel";
+import { pushToHub } from "./hub-sync";
 import { isNeverTrack, isSeedSend, prefillTags } from "./core/tags";
 import type { TrackedEmail } from "./core/types";
 import { db } from "./db";
@@ -135,6 +136,7 @@ async function handle(msg: Message): Promise<unknown> {
     case "sync-now": {
       // Gmail problems must not look like a tracker outage, so they're only logged.
       const [stored] = await Promise.all([syncOpens(), runGmailSync()]);
+      void pushToHub(true).catch(() => undefined);
       return stored;
     }
     case "gmail-connect": {
@@ -222,6 +224,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   syncOpens()
     .then((stored) => stored > 0 && notifyDataChanged())
     .then(() => notifyNewOpens())
+    .then(() => pushToHub())
     .catch((err) => console.warn("[email-tracker] sync failed", err));
 });
 

@@ -13,6 +13,9 @@ export interface Settings {
   notifications: boolean;
   /** When notifications were switched on; earlier opens never notify. */
   notificationsSince: string;
+  /** Optional: the Inspiration hub to push email summaries to, and its agent token (cold-email scope). */
+  hubUrl: string;
+  hubToken: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,6 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
   followUpDays: 3,
   notifications: false,
   notificationsSince: "",
+  hubUrl: "",
+  hubToken: "",
 };
 
 export async function getSettings(): Promise<Settings> {
@@ -34,6 +39,8 @@ export async function saveSettings(patch: Partial<Settings>): Promise<Settings> 
   const next = { ...(await getSettings()), ...patch };
   next.trackerHost = next.trackerHost.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
   next.apiSecret = next.apiSecret.trim();
+  next.hubUrl = next.hubUrl.trim();
+  next.hubToken = next.hubToken.trim();
   await chrome.storage.local.set({ settings: next });
   return next;
 }

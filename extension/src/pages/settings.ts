@@ -4,6 +4,7 @@ import { getGmailState, type GmailState } from "../gmail";
 import { applyPrefill } from "../prefill";
 import { send } from "../messages";
 import { getSettings, saveSettings, type Settings } from "../settings";
+import { pushToHub, testHub } from "../hub-sync";
 import { checkTracker, deleteAllWorkerEvents, getRetentionDays, probeTracker, setRetentionDays } from "../tracker-client";
 
 const form = document.querySelector<HTMLFormElement>("#settings")!;
@@ -21,6 +22,8 @@ function read(): Partial<Settings> {
     seedAddresses: lines(field("seedAddresses").value),
     followUpDays: Number(field("followUpDays").value) || 3,
     notifications: field<HTMLInputElement>("notifications").checked,
+    hubUrl: field("hubUrl").value,
+    hubToken: field("hubToken").value,
   };
 }
 
@@ -28,6 +31,8 @@ async function load() {
   const s = await getSettings();
   field("trackerHost").value = s.trackerHost;
   field("apiSecret").value = s.apiSecret;
+  field("hubUrl").value = s.hubUrl;
+  field("hubToken").value = s.hubToken;
   field("neverTrack").value = s.neverTrack.join("\n");
   field("seedAddresses").value = s.seedAddresses.join("\n");
   field("followUpDays").value = String(s.followUpDays);
@@ -152,6 +157,17 @@ document.querySelector("#test")!.addEventListener("click", async () => {
   const problem = await checkTracker(settings);
   say(out("testResult"), problem ? `Not working: ${problem}` : "Tracker reachable, secret valid.", Boolean(problem));
   void refreshChecklist();
+});
+
+// ---------- Hub ----------
+
+document.querySelector("#testHub")!.addEventListener("click", async () => {
+  say(out("hubResult"), "Checking…");
+  const settings = await saveSettings(read());
+  const check = await testHub(settings.hubUrl, settings.hubToken);
+  if (!check.ok) return say(out("hubResult"), `Not working: ${check.error}`, true);
+  const pushed = await pushToHub(true);
+  say(out("hubResult"), pushed?.ok ? `Connected. Sent ${pushed.upserted} email summaries to the hub.` : `Connected, but the first push failed: ${pushed && !pushed.ok ? pushed.error : "unknown"}`, !pushed?.ok);
 });
 
 // ---------- Gmail ----------

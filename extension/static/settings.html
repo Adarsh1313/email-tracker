@@ -40,6 +40,21 @@
           </div>
         </section>
 
+        <section class="block" aria-labelledby="h-hub">
+          <h2 id="h-hub" class="overline">Inspiration hub <span class="faint">(optional)</span></h2>
+          <p class="muted label-size">Sends each email's recipient, subject, opens and reply state to your private hub's Cold email page. The Tracker Worker still stores no names or addresses.</p>
+          <label class="field" for="hubUrl">Hub address
+            <input class="input" id="hubUrl" placeholder="https://your-hub.vercel.app" autocomplete="off" />
+          </label>
+          <label class="field" for="hubToken">Agent token (cold-email scope, from /jobs → Settings)
+            <input class="input" id="hubToken" type="password" autocomplete="off" placeholder="huba_…" />
+          </label>
+          <div class="row-flex">
+            <button type="button" class="btn btn-secondary" id="testHub">Test hub</button>
+            <output id="hubResult" class="label-size muted" aria-live="polite"></output>
+          </div>
+        </section>
+
         <section class="block" aria-labelledby="h-gmail">
           <h2 id="h-gmail" class="overline">Gmail sync <span class="faint">(optional)</span></h2>
           <p class="muted">Read-only access finds replies and bounces. Nothing is sent or changed in your mailbox.</p>

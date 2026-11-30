@@ -41,5 +41,9 @@
     "scopes": [
       "https://www.googleapis.com/auth/gmail.readonly"
     ]
-  }
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*"
+  ]
 }
