@@ -107,6 +107,19 @@ describe("needsFollowUp (follow-up window of 3 days)", () => {
   });
 });
 
+describe("archived emails", () => {
+  const live = row({ id: "live" });
+  const archived = row({ id: "old", archivedAt: ago(1) });
+  const f = (status: EmailFilter["status"]) =>
+    filterRows([live, archived], { status, role: "any", rangeDays: null, search: "" }, NOW, 3).map((r) => r.email.id);
+
+  it("leave every list except Archived", () => {
+    expect(f("all")).toEqual(["live"]);
+    expect(f("not_opened")).toEqual(["live"]);
+    expect(f("archived")).toEqual(["old"]);
+  });
+});
+
 describe("filterRows", () => {
   const all: EmailFilter = { status: "all", role: "any", rangeDays: null, search: "" };
   const opened = row({ id: "opened", sentAt: ago(5), status: "opened", firstOpenAt: ago(4), role: "founder" });
@@ -168,6 +181,23 @@ describe("sortRows", () => {
 
   it("sorts by last activity, newest first", () => {
     expect(ids("last_activity")).toEqual(["a", "c", "b", "d"]);
+  });
+
+  it("reverses a time column and keeps unopened emails last", () => {
+    expect(sortRows(rows, "sent", "asc").map((r) => r.email.id)).toEqual(["d", "a", "c", "b"]);
+    expect(sortRows(rows, "first_open", "asc").map((r) => r.email.id)).toEqual(["c", "a", "b", "d"]);
+  });
+
+  it("sorts text columns A to Z, and Z to A when reversed", () => {
+    const x = row({ id: "x", to: ["zed@x.io"], subject: "Alpha" });
+    const y = row({ id: "y", to: ["amy@x.io"], subject: "Beta" });
+    expect(sortRows([x, y], "to", "asc").map((r) => r.email.id)).toEqual(["y", "x"]);
+    expect(sortRows([x, y], "subject", "desc").map((r) => r.email.id)).toEqual(["y", "x"]);
+  });
+
+  it("sorts by status, most urgent first", () => {
+    const list = [row({ id: "n" }), row({ id: "r", status: "replied" }), row({ id: "b", status: "bounced" })];
+    expect(sortRows(list, "status", "asc").map((r) => r.email.id)).toEqual(["b", "r", "n"]);
   });
 
   it("does not reorder the input array", () => {

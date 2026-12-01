@@ -13,6 +13,8 @@
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
       <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></symbol>
+      <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1" /><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /><path d="M10 12h4" /></symbol>
+      <symbol id="i-unarchive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1" /><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /><path d="m9.5 15 2.5-2.5 2.5 2.5" /><path d="M12 12.5V18" /></symbol>
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol>
       <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 8v4" /><path d="M12 16h.01" /></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
@@ -75,13 +77,6 @@
             <option value="90">Last 90 days</option>
           </select>
         </label>
-        <label class="inline-field">Sort by
-          <select class="select" id="sort">
-            <option value="sent">Sent</option>
-            <option value="first_open">First open</option>
-            <option value="last_activity">Last activity</option>
-          </select>
-        </label>
         <div class="columns">
           <button type="button" class="btn btn-ghost" id="columnsButton" aria-expanded="false" aria-controls="columnsMenu">Columns</button>
           <fieldset class="columns-menu" id="columnsMenu">
@@ -99,12 +94,12 @@
         <table class="ledger">
           <thead>
             <tr>
-              <th scope="col">Status</th>
-              <th scope="col">To</th>
-              <th scope="col">Subject</th>
-              <th scope="col">Sent</th>
-              <th scope="col">First open</th>
-              <th scope="col">Last activity</th>
+              <th scope="col" data-sort="status"><button type="button" class="sort">Status</button></th>
+              <th scope="col" data-sort="to"><button type="button" class="sort">To</button></th>
+              <th scope="col" data-sort="subject"><button type="button" class="sort">Subject</button></th>
+              <th scope="col" data-sort="sent"><button type="button" class="sort">Sent</button></th>
+              <th scope="col" data-sort="first_open"><button type="button" class="sort">First open</button></th>
+              <th scope="col" data-sort="last_activity"><button type="button" class="sort">Last activity</button></th>
               <th scope="col"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -158,6 +153,7 @@
               <span class="label">Save tags</span><span class="ok"><svg class="icon"><use href="#i-check" /></svg>Saved</span>
             </button>
             <a class="btn btn-ghost" id="pGmail" target="_blank" rel="noopener"><svg class="icon"><use href="#i-external" /></svg>Open in Gmail</a>
+            <button type="button" class="btn btn-ghost" id="pArchive"><svg class="icon"><use href="#i-archive" /></svg><span>Archive</span></button>
             <button type="button" class="btn btn-ghost" id="pDelete"><svg class="icon"><use href="#i-trash" /></svg>Delete</button>
           </div>
         </form>

@@ -42,6 +42,20 @@ async function authToken(interactive: boolean): Promise<string> {
   throw new AuthError("No Gmail access");
 }
 
+/**
+ * A 403 is only a lost grant when Google says so. Rate limits and quota hiccups
+ * also return 403 and must not flip the state to "reconnect".
+ */
+async function isAuthDenied(res: Response): Promise<boolean> {
+  try {
+    const body = (await res.clone().json()) as { error?: { errors?: { reason?: string }[] } };
+    const reasons = (body.error?.errors ?? []).map((e) => e.reason ?? "");
+    return !reasons.some((r) => /rateLimit|quota|backendError/i.test(r));
+  } catch {
+    return true;
+  }
+}
+
 async function api<T>(path: string, retried = false): Promise<T> {
   const token = await authToken(false);
   const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
@@ -49,7 +63,7 @@ async function api<T>(path: string, retried = false): Promise<T> {
     await chrome.identity.removeCachedAuthToken({ token });
     return api(path, true);
   }
-  if (res.status === 401 || res.status === 403) throw new AuthError(`Gmail API ${res.status}`);
+  if (res.status === 401 || (res.status === 403 && (await isAuthDenied(res)))) throw new AuthError(`Gmail API ${res.status}`);
   if (!res.ok) throw new Error(`Gmail API ${res.status}`);
   return res.json();
 }
@@ -117,7 +131,9 @@ let running: Promise<number> | null = null;
 export function syncGmail(now = Date.now()): Promise<number> {
   running ??= (async () => {
     const state = await getGmailState();
-    if (state.status !== "connected" || !state.address) return 0;
+    // A "reconnect" state still tries quietly (no consent window): a transient token
+    // failure must not stop checking for good, and a success heals the state.
+    if (state.status === "disconnected" || !state.address) return 0;
     try {
       const emails = await db.allEmails();
       const taken = new Set(emails.map((e) => e.gmailMessageId).filter((id): id is string => !!id));
@@ -140,6 +156,7 @@ export function syncGmail(now = Date.now()): Promise<number> {
       }
 
       for (const email of updates.values()) await db.putEmail(email);
+      if (state.status !== "connected") await setGmailState({ ...state, status: "connected" });
       return updates.size;
     } catch (err) {
       if (err instanceof AuthError) {
