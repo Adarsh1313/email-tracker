@@ -25,7 +25,7 @@ export function needsFollowUp(row: EmailRow, now: number, followUpDays: number):
   }
 }
 
-export type StatusFilter = "all" | "follow_up" | "opened" | "replied" | "not_opened" | "bounced";
+export type StatusFilter = "all" | "follow_up" | "opened" | "replied" | "not_opened" | "bounced" | "archived";
 
 export interface EmailFilter {
   status: StatusFilter;
@@ -37,6 +37,9 @@ export interface EmailFilter {
 }
 
 function matchesStatus(row: EmailRow, status: StatusFilter, now: number, followUpDays: number): boolean {
+  // Archived emails leave every list except the Archived one.
+  if (status === "archived") return !!row.email.archivedAt;
+  if (row.email.archivedAt) return false;
   switch (status) {
     case "all":
       return true;
@@ -66,15 +69,49 @@ export function filterRows(rows: EmailRow[], filter: EmailFilter, now: number, f
   );
 }
 
-export type SortKey = "sent" | "first_open" | "last_activity";
+export type SortKey = "status" | "to" | "subject" | "sent" | "first_open" | "last_activity";
+export type SortDir = "asc" | "desc";
+
+/** Times start newest first, text and status start A to Z / most urgent first. */
+export function defaultSortDir(key: SortKey): SortDir {
+  return key === "sent" || key === "first_open" || key === "last_activity" ? "desc" : "asc";
+}
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) : -Infinity);
+const STATUS_ORDER: Status[] = ["bounced", "replied", "opened", "opened_uncertain", "not_opened", "untracked"];
 
-/** Newest first. Emails with no open sort last under "first_open", by sent time. */
-export function sortRows(rows: EmailRow[], key: SortKey): EmailRow[] {
-  const primary = (r: EmailRow) =>
-    key === "sent" ? time(r.email.sentAt) : key === "first_open" ? time(r.firstOpenAt) : time(r.lastActivityAt);
-  return [...rows].sort((x, y) => primary(y) - primary(x) || time(y.email.sentAt) - time(x.email.sentAt));
+/**
+ * Sorts by a column. Rows with no value (no open yet) always sort last, then ties
+ * fall back to newest sent first.
+ */
+export function sortRows(rows: EmailRow[], key: SortKey, dir: SortDir = defaultSortDir(key)): EmailRow[] {
+  const sign = dir === "asc" ? 1 : -1;
+  const value = (r: EmailRow): number | string | null => {
+    switch (key) {
+      case "status":
+        return STATUS_ORDER.indexOf(r.status);
+      case "to":
+        return r.email.to.join(", ").toLowerCase() || null;
+      case "subject":
+        return r.email.subject.toLowerCase() || null;
+      case "sent":
+        return time(r.email.sentAt);
+      case "first_open":
+        return r.firstOpenAt ? time(r.firstOpenAt) : null;
+      case "last_activity":
+        return r.lastActivityAt ? time(r.lastActivityAt) : null;
+    }
+  };
+  return [...rows].sort((x, y) => {
+    const vx = value(x);
+    const vy = value(y);
+    if (vx === null || vy === null) {
+      if (vx !== vy) return vx === null ? 1 : -1;
+    } else if (vx !== vy) {
+      return sign * (typeof vx === "string" ? vx.localeCompare(vy as string) : vx - (vy as number));
+    }
+    return time(y.email.sentAt) - time(x.email.sentAt);
+  });
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

@@ -49,6 +49,8 @@ export interface TrackedEmail {
   /** Mail app the reply came from, e.g. "Superhuman", when its signature shows it. */
   replyClient?: string;
   bouncedAt?: string;
+  /** Hidden from the main list; shown under the Archived filter. */
+  archivedAt?: string;
 }
 
 /** An open event after classification, stored locally. */

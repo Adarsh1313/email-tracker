@@ -9,8 +9,10 @@ import {
   openedBy,
   relativeTime,
   sortRows,
+  defaultSortDir,
   timelineOf,
   type EmailFilter,
+  type SortDir,
   type SortKey,
   type StatusFilter,
 } from "../core/emails-view";
@@ -49,6 +51,7 @@ const CHIPS: [StatusFilter, string][] = [
   ["replied", "Replied"],
   ["not_opened", "Not opened"],
   ["bounced", "Bounced"],
+  ["archived", "Archived"],
 ];
 const DEFAULT_FILTER: EmailFilter = { status: "all", role: "any", rangeDays: null, search: "" };
 const POLL_MS = 15_000;
@@ -65,6 +68,7 @@ let followUpDays = 3;
 let loaded = false;
 let filter: EmailFilter = { ...DEFAULT_FILTER };
 let sortKey: SortKey = "sent";
+let sortDir: SortDir = defaultSortDir("sent");
 let selectedId: string | null = null;
 let lastStatus = new Map<string, Status>();
 let loadSeq = 0;
@@ -165,6 +169,7 @@ function rowHTML(row: EmailRow, now: number): string {
     <td class="time">${timeHTML(row.lastActivityAt)}</td>
     <td class="actions"><span class="row-flex">
       <a class="btn btn-icon" href="${esc(gmailUrl(email))}" target="_blank" rel="noopener" aria-label="Open in Gmail"><svg class="icon"><use href="#i-external"/></svg></a>
+      <button type="button" class="btn btn-icon" data-archive aria-label="${email.archivedAt ? "Unarchive" : "Archive"}"><svg class="icon"><use href="#${email.archivedAt ? "i-unarchive" : "i-archive"}"/></svg></button>
       <button type="button" class="btn btn-icon" data-delete aria-label="Delete"><svg class="icon"><use href="#i-trash"/></svg></button>
     </span></td>
   </tr>`;
@@ -173,7 +178,11 @@ function rowHTML(row: EmailRow, now: number): string {
 function render(): void {
   const now = Date.now();
   renderChips(now);
-  const visible = sortRows(filterRows(rows, filter, now, followUpDays), sortKey);
+  for (const th of table.querySelectorAll<HTMLElement>("th[data-sort]")) {
+    if (th.dataset.sort === sortKey) th.setAttribute("aria-sort", sortDir === "asc" ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  }
+  const visible = sortRows(filterRows(rows, filter, now, followUpDays), sortKey, sortDir);
 
   // Only touch the rows when they actually changed, so hover and running animations survive polls.
   const html = visible.map((row) => rowHTML(row, now)).join("");
@@ -231,6 +240,8 @@ function fillPanel(resetForm: boolean): void {
       return `<li>${stamp(item.mark)}<span${item.faded ? ' class="faded"' : ""}>${esc(item.label)}</span>${mine}${timeHTML(item.ts)}</li>`;
     })
     .join("");
+  $("pArchive").querySelector("span")!.textContent = email.archivedAt ? "Unarchive" : "Archive";
+  $("pArchive").querySelector("use")!.setAttribute("href", email.archivedAt ? "#i-unarchive" : "#i-archive");
   $<HTMLAnchorElement>("pGmail").href = gmailUrl(email);
   if (resetForm) {
     const form = $<HTMLFormElement>("tags");
@@ -330,6 +341,20 @@ async function deleteEmail(id: string): Promise<void> {
   });
 }
 
+async function setArchived(id: string, archived: boolean): Promise<void> {
+  // Re-read the record: the background may have updated it since the last render.
+  const email = await db.getEmail(id);
+  if (!email) return;
+  const { archivedAt: _, ...rest } = email;
+  await db.putEmail(archived ? { ...rest, archivedAt: new Date().toISOString() } : rest);
+  if (selectedId === id && archived) closePanel(false);
+  await load();
+  toast(archived ? `Archived the email to ${email.to[0] ?? "nobody"}.` : "Moved back to the main list.", {
+    label: "Undo",
+    run: () => void setArchived(id, !archived),
+  });
+}
+
 async function markAsMe(openId: number): Promise<void> {
   await db.addOverride(openId);
   await load();
@@ -420,8 +445,14 @@ $("range").addEventListener("change", (e) => {
   filter.rangeDays = v ? Number(v) : null;
   render();
 });
-$("sort").addEventListener("change", (e) => {
-  sortKey = (e.target as HTMLSelectElement).value as SortKey;
+const table = document.querySelector<HTMLTableElement>(".ledger")!;
+table.querySelector("thead")!.addEventListener("click", (e) => {
+  const th = (e.target as HTMLElement).closest<HTMLElement>("th[data-sort]");
+  if (!th) return;
+  const key = th.dataset.sort as SortKey;
+  // A second click on the same column flips the order.
+  sortDir = key === sortKey ? (sortDir === "asc" ? "desc" : "asc") : defaultSortDir(key);
+  sortKey = key;
   render();
 });
 $("clearFilters").addEventListener("click", () => {
@@ -435,6 +466,7 @@ tbody.addEventListener("click", (e) => {
   const tr = target.closest<HTMLElement>("tr[data-id]");
   if (!tr) return;
   if (target.closest("[data-delete]")) void deleteEmail(tr.dataset.id!);
+  else if (target.closest("[data-archive]")) void setArchived(tr.dataset.id!, !rowById(tr.dataset.id!)?.email.archivedAt);
   else if (!target.closest(".actions")) openPanel(tr.dataset.id!);
 });
 tbody.addEventListener("keydown", (e) => {
@@ -459,7 +491,6 @@ addEventListener("keydown", (e) => {
 
 // ---------- Columns ----------
 
-const table = document.querySelector<HTMLTableElement>(".ledger")!;
 let columns: ColumnPrefs;
 
 function applyColumns(): void {
@@ -497,6 +528,10 @@ new ResizeObserver(([entry]) => {
   document.documentElement.style.setProperty("--band-height", `${entry.borderBoxSize[0].blockSize}px`);
 }).observe($("filterBand"));
 $<HTMLFormElement>("tags").addEventListener("submit", (e) => void saveTags(e));
+$("pArchive").addEventListener("click", () => {
+  const row = selectedId ? rowById(selectedId) : undefined;
+  if (row) void setArchived(row.email.id, !row.email.archivedAt);
+});
 $("pDelete").addEventListener("click", () => selectedId && void deleteEmail(selectedId));
 $("sync").addEventListener("click", () => void sync(true));
 $("bannerText").addEventListener("click", async (e) => {
