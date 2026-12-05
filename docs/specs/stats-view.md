@@ -42,8 +42,8 @@ Stats has its own **Job / General / All** control and a **7d / 30d / 90d / All**
 - **Excluded everywhere:** `seedTest: true`.
 - **Kind filter:** Job = `kind` missing or `"job"`; General = `"general"`; All = both. Archived emails are included.
 - **Range:** by `sentAt`, relative to now. All = no lower bound.
-- **Open rate** = emails with status opened or opened (uncertain) ÷ tracked, non-bounced emails. Uses the same `deriveStatus` and overrides as the Emails view, so "That was me" corrections carry through.
-- **Uncertain share** = opened (uncertain) ÷ all opened, shown as a footnote ("18% uncertain").
+- **Open rate** = tracked emails with status opened, opened (uncertain) or replied (a reply counts as an open, as in `deriveStatus`) ÷ tracked, non-bounced emails. Uses the same `deriveStatus` and overrides as the Emails view, so "That was me" corrections carry through.
+- **Uncertain share** = opened (uncertain) ÷ all opened (the same set as the open-rate numerator), shown as a footnote ("18% uncertain").
 - **Reply rate** = replied ÷ non-bounced emails, tracked or not.
 - **Bounce rate** = bounced ÷ all emails.
 - An empty denominator shows "—", not 0%.
@@ -111,7 +111,7 @@ A single pure module (e.g. `core/stats.ts`) takes rows + provider map + now + ra
 
 ## Progress
 
-- [ ] 1. Stats core: `core/stats.ts` with counting rules, breakdowns, weeks, small-sample flags and both warnings; hand-counted fixture tests
+- [x] 1. Stats core: `core/stats.ts` with counting rules, breakdowns, weeks, small-sample flags and both warnings; hand-counted fixture tests
 - [ ] 2. Provider lookup: MX → provider mapping, DoH client with IndexedDB `providers` cache, send-time lookup, Stats-open backfill, manifest host permission; tests
 - [ ] 3. DESIGN.md Stats section (breakdown row, inline bar, small-sample style, chart; checked with the dataviz skill) and demo data for Stats
 - [ ] 4. Stats page: Emails | Stats switch, kind and range controls (remembered), headline strip, breakdown tables, empty state
