@@ -1,11 +1,12 @@
 // Local IndexedDB store for recipient data. Only the extension pages and the
 // background worker open it; the content script goes through messages.
+import type { Provider } from "./core/stats";
 import type { OpenEvent, SelfView, TrackedEmail } from "./core/types";
 
 const DB_NAME = "email-tracker";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
-type StoreName = "emails" | "opens" | "selfViews" | "meta" | "overrides";
+type StoreName = "emails" | "opens" | "selfViews" | "meta" | "overrides" | "providers";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -16,6 +17,8 @@ function open(): Promise<IDBDatabase> {
       const db = req.result;
       // v2 adds "That was me" overrides; v1 stores are left as they are.
       if (event.oldVersion < 2) db.createObjectStore("overrides", { keyPath: "openId" });
+      // v3 adds the recipient-domain → mail provider cache.
+      if (event.oldVersion < 3) db.createObjectStore("providers", { keyPath: "domain" });
       if (event.oldVersion >= 1) return;
       const emails = db.createObjectStore("emails", { keyPath: "id" });
       emails.createIndex("token", "token", { unique: false });
@@ -51,6 +54,13 @@ async function putAll<T>(name: StoreName, items: T[]): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+}
+
+/** A cached mail provider lookup for one recipient domain. */
+export interface ProviderEntry {
+  domain: string;
+  provider: Provider;
+  checkedAt: string;
 }
 
 export const db = {
@@ -99,9 +109,18 @@ export const db = {
   async removeOverride(openId: number): Promise<void> {
     await done((await store("overrides", "readwrite")).delete(openId));
   },
-  /** Wipes emails, opens, self-views and overrides. Settings stay, and so do the sync cursor, notify state and setup-check markers in meta (clearing them would re-download Worker events). */
+  async allProviders(): Promise<ProviderEntry[]> {
+    return done((await store("providers")).getAll());
+  },
+  async getProvider(domain: string): Promise<ProviderEntry | undefined> {
+    return done((await store("providers")).get(domain));
+  },
+  async putProvider(entry: ProviderEntry): Promise<void> {
+    await done((await store("providers", "readwrite")).put(entry));
+  },
+  /** Wipes emails, opens, self-views, overrides and cached providers. Settings stay, and so do the sync cursor, notify state and setup-check markers in meta (clearing them would re-download Worker events). */
   async clearAll(): Promise<void> {
-    const names: StoreName[] = ["emails", "opens", "selfViews", "overrides"];
+    const names: StoreName[] = ["emails", "opens", "selfViews", "overrides", "providers"];
     const tx = (await open()).transaction(names, "readwrite");
     for (const n of names) tx.objectStore(n).clear();
     await new Promise<void>((resolve, reject) => {

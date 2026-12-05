@@ -12,7 +12,8 @@
   "host_permissions": [
     "https://*.workers.dev/*",
     "https://mail.google.com/*",
-    "https://gmail.googleapis.com/*"
+    "https://gmail.googleapis.com/*",
+    "https://cloudflare-dns.com/*"
   ],
   "background": {
     "service_worker": "background.js",

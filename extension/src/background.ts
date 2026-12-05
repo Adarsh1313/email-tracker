@@ -1,6 +1,7 @@
 // Background service worker: token registration, local records, sync.
 import { newToken, pixelUrl } from "./core/pixel";
 import { pushToHub } from "./hub-sync";
+import { backfillProviders, domainsToLookUp } from "./providers";
 import { isNeverTrack, isSeedSend, prefillTags } from "./core/tags";
 import type { TrackedEmail } from "./core/types";
 import { db } from "./db";
@@ -110,6 +111,10 @@ async function recordSend(record: SendRecord): Promise<void> {
   };
   await db.putEmail(email);
   notifyDataChanged();
+  // After the email is safely recorded; a failed lookup never affects the send.
+  void getSettings()
+    .then((settings) => backfillProviders(domainsToLookUp([email], settings.neverTrack)))
+    .catch(() => undefined);
 }
 
 async function handle(msg: Message): Promise<unknown> {
