@@ -79,7 +79,9 @@ No cards. Counting rules are in `docs/specs/stats-view.md`.
   `--disabled-opacity`, and the n cell reads "n=7 · small sample". The rate still shows. No warning colour: it is
   doubt, not an error.
 - **Headline strip:** the existing strip. Numbers stay `--ink`, no deltas or arrows. The open-rate footnote
-  ("18% uncertain") is `--text-caption` in `--ink-muted`.
+  ("18% uncertain") is `--text-caption` in `--ink-muted`. Each of the four numbers is flagged on its own count
+  (Sent on emails, each rate on its denominator): under 10, the number drops to `--ink-faint` and its caption adds
+  "n=8 · small sample".
 - **Deliverability note:** one line in `--ink-muted` when fine. When a rule trips it becomes the health card in
   warning state (`--ink-uncertain` on `--ink-uncertain-wash`, with a "!" mark and the sentence; never colour alone).
 - **Weekly chart** (checked against the dataviz skill):

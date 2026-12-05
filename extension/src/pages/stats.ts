@@ -45,14 +45,16 @@ function tableHTML(title: string, groups: StatGroup[], note = ""): string {
 
 function headlineHTML(s: Stats): string {
   const h = s.headline;
-  const cell = (label: string, value: string, foot = "") =>
-    `<div class="headline-cell"><div class="headline-value">${value}</div><div class="headline-label">${label}</div>${foot ? `<div class="caption faint">${foot}</div>` : ""}</div>`;
+  const cell = (label: string, value: string, small: boolean, n: number, foot = "") => {
+    const notes = [foot, small ? `n=${n} · small sample` : ""].filter(Boolean).join(" · ");
+    return `<div class="headline-cell${small ? " is-small" : ""}"><div class="headline-value">${value}</div><div class="headline-label">${label}</div>${notes ? `<div class="caption faint">${notes}</div>` : ""}</div>`;
+  };
   const openFoot = h.uncertainShare === null ? "" : `${Math.round(h.uncertainShare * 100)}% uncertain`;
   return [
-    cell("Sent", String(h.sent)),
-    cell("Open rate", formatRate(h.open), [openFoot, h.small && h.open.den > 0 ? `n=${h.open.den} · small sample` : ""].filter(Boolean).join(" · ")),
-    cell("Reply rate", formatRate(h.reply)),
-    cell("Bounce rate", formatRate(h.bounce)),
+    cell("Sent", String(h.sent), h.small.sent, h.sent),
+    cell("Open rate", formatRate(h.open), h.small.open, h.open.den, openFoot),
+    cell("Reply rate", formatRate(h.reply), h.small.reply, h.reply.den),
+    cell("Bounce rate", formatRate(h.bounce), h.small.bounce, h.bounce.den),
   ].join("");
 }
 

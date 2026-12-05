@@ -274,6 +274,7 @@ svg.icon { width: var(--icon-size); height: var(--icon-size); stroke: currentCol
 .bar[data-kind="reply"] i { background: var(--ink-replied); }
 .breakdown tr.is-small :is(th, td) { color: var(--ink-faint); }
 .breakdown tr.is-small .bar { opacity: var(--disabled-opacity); }
+.headline-cell.is-small .headline-value { color: var(--ink-faint); }
 .stats-table > .caption { margin: var(--space-2) 0 0; padding-inline: var(--space-3); }
 .breakdown thead th:nth-child(1) { width: 32%; }
 .breakdown thead th:nth-child(2) { width: 20%; }

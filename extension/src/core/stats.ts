@@ -9,6 +9,8 @@ export type RangeKey = "7d" | "30d" | "90d" | "all";
 
 /** A rate based on fewer emails than this is flagged "small sample". */
 export const SMALL_SAMPLE = 10;
+
+const isSmallCount = (n: number) => n > 0 && n < SMALL_SAMPLE;
 /** Variants beyond this many (by email count) merge into "Other". */
 export const TOP_VARIANTS = 10;
 export const OTHER_KEY = "__other";
@@ -41,7 +43,8 @@ export interface Headline {
   bounce: Rate;
   /** Opened (uncertain) ÷ all opened; null when nothing is opened. */
   uncertainShare: number | null;
-  small: boolean;
+  /** Each number whose count is under SMALL_SAMPLE (and above 0): shown faded with "small sample". */
+  small: { sent: boolean; open: boolean; reply: boolean; bounce: boolean };
 }
 
 export interface Week {
@@ -223,7 +226,7 @@ export function computeStats(allRows: EmailRow[], opts: StatsOptions): Stats {
       reply: t.reply,
       bounce: t.bounce,
       uncertainShare: t.opened > 0 ? t.uncertain / t.opened : null,
-      small: t.open.den < SMALL_SAMPLE,
+      small: { sent: isSmallCount(rows.length), open: isSmallCount(t.open.den), reply: isSmallCount(t.reply.den), bounce: isSmallCount(t.bounce.den) },
     },
     variants: variantGroups(rows),
     roles: buildGroups(rows, (r) => r.email.role, (k) => ROLE_LABEL[k as RoleType] ?? k),

@@ -93,7 +93,7 @@ describe("computeStats: default view (Job, 30d)", () => {
     expect(s.headline.reply).toEqual(rate(2, 17)); // incl. the untracked reply
     expect(s.headline.bounce).toEqual(rate(1, 18));
     expect(s.headline.uncertainShare).toBeCloseTo(2 / 7);
-    expect(s.headline.small).toBe(false);
+    expect(s.headline.small).toEqual({ sent: false, open: false, reply: false, bounce: false });
     expect([formatRate(s.headline.open), formatRate(s.headline.reply), formatRate(s.headline.bounce)]).toEqual(["47%", "12%", "6%"]);
   });
 
@@ -150,6 +150,7 @@ describe("computeStats: filters", () => {
     const s = computeStats(FIXTURE, { ...opts, kind: "general" });
     expect(s.headline.sent).toBe(1);
     expect(s.variants.map((g) => g.label)).toEqual(["G1"]);
+    expect(s.headline.small).toEqual({ sent: true, open: true, reply: true, bounce: true });
   });
 
   it("All includes both kinds but never the seed test", () => {
@@ -170,6 +171,7 @@ describe("computeStats: filters", () => {
     expect(s.headline.sent).toBe(0);
     expect([s.headline.open, s.headline.reply, s.headline.bounce].map(formatRate)).toEqual(["—", "—", "—"]);
     expect(s.headline.uncertainShare).toBeNull();
+    expect(s.headline.small).toEqual({ sent: false, open: false, reply: false, bounce: false }); // nothing to flag
     expect(s.variants).toEqual([]);
     expect(s.weeks).toHaveLength(5); // the empty weeks still draw the axis
   });
