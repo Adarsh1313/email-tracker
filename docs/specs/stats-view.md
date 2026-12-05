@@ -115,5 +115,5 @@ A single pure module (e.g. `core/stats.ts`) takes rows + provider map + now + ra
 - [x] 2. Provider lookup: MX → provider mapping, DoH client with IndexedDB `providers` cache, send-time lookup, Stats-open backfill, manifest host permission; tests (the backfill function is in; the Stats page calls it in slice 4)
 - [x] 3. DESIGN.md Stats section (breakdown row, inline bar, small-sample style, chart; checked with the dataviz skill) and demo data for Stats
 - [x] 4. Stats page: Emails | Stats switch, kind and range controls (remembered), headline strip, breakdown tables, empty state
-- [ ] 5. Weekly trend chart and the Deliverability note / health card
+- [x] 5. Weekly trend chart and the Deliverability note / health card
 - [ ] 6. Point `email-tracker.md` slices 9–10 at this spec; move seed tests to the backlog; manual check in the preview

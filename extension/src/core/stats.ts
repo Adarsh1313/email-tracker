@@ -232,3 +232,17 @@ export function computeStats(allRows: EmailRow[], opts: StatsOptions): Stats {
     warnings: warnings(real, opts),
   };
 }
+
+/** The Deliverability line: plain when all is well, a warning when a rule trips. */
+export function deliverabilityNote(w: Warnings): { warn: boolean; lines: string[]; summary: string } {
+  const lines: string[] = [];
+  if (w.bounce.warn) {
+    lines.push(`Bounces are ${formatRate(w.bounce.rate)} over the last 7 days (${w.bounce.rate.num} of ${w.bounce.rate.den}), above 3%. Check the addresses.`);
+  }
+  if (w.gmail.state === "drop") {
+    lines.push(`Gmail opens are ${formatRate(w.gmail.recent)} over the last 7 days, down from ${formatRate(w.gmail.previous)} in the 2 weeks before. Emails may be landing in spam.`);
+  }
+  const bounce = w.bounce.rate.value === null ? "No sends this week" : `Bounces ${formatRate(w.bounce.rate)} this week`;
+  const gmail = w.gmail.state === "ok" ? "Gmail opens steady" : w.gmail.state === "insufficient" ? "Not enough Gmail sends to judge" : "";
+  return { warn: lines.length > 0, lines, summary: [bounce, gmail].filter(Boolean).join(" · ") };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeStats, formatRate, recipientDomain, weekStart, OTHER_KEY, type Provider } from "../../src/core/stats";
+import { computeStats, deliverabilityNote, formatRate, recipientDomain, weekStart, OTHER_KEY, type Provider } from "../../src/core/stats";
 import { buildRows, type EmailRow } from "../../src/core/rows";
 import type { EmailKind, OpenEvent, RoleType, Status, TrackedEmail } from "../../src/core/types";
 
@@ -256,5 +256,30 @@ describe("helpers", () => {
     expect(weekStart(NOW)).toBe("2026-11-30"); // Saturday
     expect(weekStart(Date.parse("2026-11-30T12:00:00Z"))).toBe("2026-11-30"); // Monday
     expect(weekStart(Date.parse("2026-11-29T12:00:00Z"))).toBe("2026-11-23"); // Sunday
+  });
+});
+
+describe("deliverabilityNote", () => {
+  const note = (rows: EmailRow[]) => deliverabilityNote(computeStats(rows, opts).warnings);
+
+  it("is one plain line when nothing trips", () => {
+    expect(note(FIXTURE)).toMatchObject({ warn: false, lines: [], summary: "Bounces 13% this week · Not enough Gmail sends to judge" });
+    expect(note([]).summary).toBe("No sends this week · Not enough Gmail sends to judge");
+  });
+
+  it("says what tripped", () => {
+    const sends = (id: string, n: number, d: number, opened: number, bounced = 0) =>
+      Array.from({ length: n }, (_, i) => row({ id: `${id}${i}`, d, status: i < bounced ? "bounced" : i < bounced + opened ? "opened" : "not_opened" }));
+    const n = note([...sends("r", 12, 1, 1, 2), ...sends("p", 10, 10, 6)]);
+    expect(n.warn).toBe(true);
+    expect(n.lines).toEqual([
+      "Bounces are 17% over the last 7 days (2 of 12), above 3%. Check the addresses.",
+      "Gmail opens are 10% over the last 7 days, down from 60% in the 2 weeks before. Emails may be landing in spam.",
+    ]);
+  });
+
+  it("steady Gmail reads as steady", () => {
+    const sends = (id: string, d: number) => Array.from({ length: 10 }, (_, i) => row({ id: `${id}${i}`, d, status: i < 5 ? "opened" : "not_opened" }));
+    expect(note([...sends("r", 1), ...sends("p", 10)])).toMatchObject({ warn: false, summary: "Bounces 0% this week · Gmail opens steady" });
   });
 });

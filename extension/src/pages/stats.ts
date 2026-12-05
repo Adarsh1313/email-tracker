@@ -1,11 +1,12 @@
 // Dashboard Stats page: controls, headline strip, breakdown tables. The numbers come
 // from core/stats.ts; this file only draws them and remembers the controls.
-import { computeStats, formatRate, SMALL_SAMPLE, type KindFilter, type Provider, type RangeKey, type Stats, type StatGroup } from "../core/stats";
+import { computeStats, deliverabilityNote, formatRate, SMALL_SAMPLE, type KindFilter, type Provider, type RangeKey, type Stats, type StatGroup, type Week } from "../core/stats";
 import type { EmailRow } from "../core/rows";
 import { backfillProviders, cachedProviders, domainsToLookUp } from "../providers";
 import { getSettings } from "../settings";
 import { getStatsPrefs, saveStatsPrefs, type StatsPrefs } from "../stats-prefs";
 import { placeIndicator } from "./indicator";
+import { weekChartHTML, wireChartTooltip } from "./stats-chart";
 
 const KINDS: [KindFilter, string][] = [["job", "Job"], ["general", "General"], ["all", "All"]];
 const RANGES: [RangeKey, string][] = [["7d", "7d"], ["30d", "30d"], ["90d", "90d"], ["all", "All"]];
@@ -18,6 +19,8 @@ let providers = new Map<string, Provider>();
 let getRows: () => EmailRow[] = () => [];
 let checking = false;
 let backfilled = new Set<string>();
+let weeks: Week[] = [];
+let lastChartHTML = "";
 
 export const currentPrefs = () => prefs;
 
@@ -62,6 +65,17 @@ export function renderStats(): void {
   $("statsChecking").hidden = !checking;
   if (empty) return;
   $("statsHeadline").innerHTML = headlineHTML(s);
+  const note = deliverabilityNote(s.warnings);
+  $("statsNote").className = note.warn ? "health-card is-warning" : "deliverability caption";
+  $("statsNote").innerHTML = note.warn
+    ? `<svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg><div><strong>Deliverability</strong>${note.lines.map((l) => `<p>${esc(l)}</p>`).join("")}</div>`
+    : esc(note.summary);
+  weeks = s.weeks;
+  const chartHTML = weekChartHTML(s.weeks);
+  if (chartHTML !== lastChartHTML) {
+    lastChartHTML = chartHTML;
+    $("statsChart").innerHTML = chartHTML;
+  }
   $("statsTables").innerHTML =
     tableHTML("Variant", s.variants) +
     tableHTML("Role", s.roles) +
@@ -107,6 +121,7 @@ export function placeStatsIndicators(): void {
 
 export async function initStats(rowsOf: () => EmailRow[], onPage: (p: StatsPrefs["page"], animate: boolean) => void): Promise<void> {
   getRows = rowsOf;
+  wireChartTooltip($("statsChart"), () => weeks);
   $("statsKind").insertAdjacentHTML("beforeend", KINDS.map(([v, l]) => `<button type="button" class="chip" role="radio" aria-checked="false" data-value="${v}">${l}</button>`).join(""));
   $("statsRange").insertAdjacentHTML("beforeend", RANGES.map(([v, l]) => `<button type="button" class="chip" role="radio" aria-checked="false" data-value="${v}">${l}</button>`).join(""));
   $("pageTabs").insertAdjacentHTML("beforeend", (["emails", "stats"] as const).map((p) => `<button type="button" class="chip" role="radio" aria-checked="false" data-value="${p}">${p === "emails" ? "Emails" : "Stats"}</button>`).join(""));
