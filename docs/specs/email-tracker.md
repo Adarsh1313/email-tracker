@@ -224,7 +224,7 @@ A Chrome extension (loaded unpacked) that works inside Gmail on desktop. When I 
 - [x] 6. Design system: run `/design-grill` → `design/DESIGN.md` + `design/tokens.css` (+ `design/system.html` showcase)
 - [x] 7. Dashboard Emails view: table, chips, filters, search, sort, detail panel with timeline and tag editing, live updates, empty state (also: delete with Undo, ahead of slice 11; fonts bundled. Open in Gmail uses a Sent search until slice 8 adds threadId, and assumes account `/u/0/`. Company sits under the recipient, as in design/system.html, not in its own column. Untracked emails count as "Needs follow-up" after N days without a reply.)
 - [x] 8. Gmail API sync: OAuth via chrome.identity, thread matching, reply detection, bounce detection, reconnect prompt; plus reply-client tag (Superhuman) and To/subject backfill from the matched sent message (mail-app open tags deferred until real data). (Core in `core/gmail-sync.ts` with fixture tests; background in `gmail.ts`, 5-min alarm + Check now. Not yet run live: needs the Google OAuth client ID in the manifest, see setup-guide Part 4. Records are matched for 2 days after sending and checked for replies for 30.)
-- [ ] 9. Stats view + headline strip: rates by variant/role/provider/week, MX provider lookup, small-sample flags
-- [ ] 10. Health view + seed tests: bounce/open-drop warnings, stale list, seed marking and placement recording
+- [x] 9. Stats view + headline strip: see `docs/specs/stats-view.md` (shipped there)
+- [ ] 10. Health view + seed tests: warnings moved into the Stats view (`stats-view.md`); the stale list is covered by "Needs follow-up"; seed marking and placement recording are in the backlog (`backlog-2026-12-05.md`)
 - [ ] 11. Export/import (JSON + CSV), delete email, README setup guide
 - [ ] 12. Polish: review against my-motion and emil-design-eng, then `/impeccable polish`; run the manual Gmail checklist
