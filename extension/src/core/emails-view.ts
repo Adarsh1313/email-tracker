@@ -25,9 +25,18 @@ export function needsFollowUp(row: EmailRow, now: number, followUpDays: number):
   }
 }
 
-export type StatusFilter = "all" | "follow_up" | "opened" | "replied" | "not_opened" | "bounced" | "archived";
+export type StatusFilter = "all" | "follow_up" | "opened" | "replied" | "not_opened" | "bounced";
+
+/** Top-level lists: job outreach, general outreach, and everything archived (of either kind). */
+export type View = "job" | "general" | "archived";
+
+export function inView(email: TrackedEmail, view: View): boolean {
+  if (view === "archived") return !!email.archivedAt;
+  return !email.archivedAt && (email.kind ?? "job") === view;
+}
 
 export interface EmailFilter {
+  view: View;
   status: StatusFilter;
   /** "any" keeps every role; "" keeps emails with no role set. */
   role: RoleType | "any";
@@ -37,9 +46,6 @@ export interface EmailFilter {
 }
 
 function matchesStatus(row: EmailRow, status: StatusFilter, now: number, followUpDays: number): boolean {
-  // Archived emails leave every list except the Archived one.
-  if (status === "archived") return !!row.email.archivedAt;
-  if (row.email.archivedAt) return false;
   switch (status) {
     case "all":
       return true;
@@ -62,6 +68,7 @@ export function filterRows(rows: EmailRow[], filter: EmailFilter, now: number, f
   const since = filter.rangeDays === null ? -Infinity : now - filter.rangeDays * DAY_MS;
   return rows.filter(
     (row) =>
+      inView(row.email, filter.view) &&
       matchesStatus(row, filter.status, now, followUpDays) &&
       (filter.role === "any" || row.email.role === filter.role) &&
       Date.parse(row.email.sentAt) >= since &&

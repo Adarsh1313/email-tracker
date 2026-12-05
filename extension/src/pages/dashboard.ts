@@ -10,11 +10,13 @@ import {
   relativeTime,
   sortRows,
   defaultSortDir,
+  inView,
   timelineOf,
   type EmailFilter,
   type SortDir,
   type SortKey,
   type StatusFilter,
+  type View,
 } from "../core/emails-view";
 import { buildRows, type EmailRow } from "../core/rows";
 import type { RoleType, Status, TrackedEmail } from "../core/types";
@@ -51,9 +53,19 @@ const CHIPS: [StatusFilter, string][] = [
   ["replied", "Replied"],
   ["not_opened", "Not opened"],
   ["bounced", "Bounced"],
+];
+const VIEWS: [View, string][] = [
+  ["job", "Job outreach"],
+  ["general", "General"],
   ["archived", "Archived"],
 ];
-const DEFAULT_FILTER: EmailFilter = { status: "all", role: "any", rangeDays: null, search: "" };
+/** Shown when a view has no emails at all (before any filter). */
+const VIEW_EMPTY: Record<View, [string, string]> = {
+  job: ["No job outreach here", "Emails you send show up here. Archived and General emails live in their own views."],
+  general: ["No general outreach yet", "For an email that isn't about a job, open it and set Type to General under Tags."],
+  archived: ["Nothing archived", "Archive an email to take it off your lists. Its opens and replies are kept here."],
+};
+const DEFAULT_FILTER: EmailFilter = { view: "job", status: "all", role: "any", rangeDays: null, search: "" };
 const POLL_MS = 15_000;
 const TOAST_MS = 6000;
 
@@ -61,7 +73,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const tbody = $("rows");
 const panel = $("panel");
 const chips = $("statusChips");
-const indicator = chips.querySelector<HTMLElement>(".indicator")!;
+const viewTabs = $("viewTabs");
 
 let rows: EmailRow[] = [];
 let followUpDays = 3;
@@ -127,8 +139,9 @@ async function load(): Promise<void> {
 
 // ---------- Table ----------
 
-function placeIndicator(animate: boolean): void {
-  const active = chips.querySelector<HTMLElement>('[aria-checked="true"]');
+function placeIndicator(group: HTMLElement, animate: boolean): void {
+  const active = group.querySelector<HTMLElement>('[aria-checked="true"]');
+  const indicator = group.querySelector<HTMLElement>(".indicator")!;
   if (!active) return;
   indicator.classList.toggle("no-anim", !animate);
   indicator.style.width = `${active.offsetWidth}px`;
@@ -142,8 +155,14 @@ function renderChips(now: number): void {
     chip.setAttribute("aria-checked", String(status === filter.status));
     chip.querySelector(".count")!.textContent = String(filterRows(rows, { ...filter, status }, now, followUpDays).length);
   }
+  // View counts ignore the other filters: they say how much lives in each list.
+  for (const tab of viewTabs.querySelectorAll<HTMLButtonElement>(".chip")) {
+    const view = tab.dataset.view as View;
+    tab.setAttribute("aria-checked", String(view === filter.view));
+    tab.querySelector(".count")!.textContent = String(rows.filter((r) => inView(r.email, view)).length);
+  }
   // The first placement jumps; later filter changes slide.
-  placeIndicator(indicator.style.width !== "");
+  for (const group of [chips, viewTabs]) placeIndicator(group, group.querySelector<HTMLElement>(".indicator")!.style.width !== "");
 }
 
 const isLive = (id: string, now: number) => (liveUntil.get(id) ?? 0) > now;
@@ -197,8 +216,11 @@ function render(): void {
     setTimeout(() => tr.classList.remove("is-live"), (liveUntil.get(tr.dataset.id!) ?? now) - now);
   }
 
+  const inThisView = rows.some((r) => inView(r.email, filter.view));
   $("empty").hidden = rows.length > 0;
-  $("noMatch").hidden = rows.length === 0 || visible.length > 0;
+  $("emptyView").hidden = rows.length === 0 || inThisView;
+  if (rows.length > 0 && !inThisView) [$("emptyViewTitle").textContent, $("emptyViewText").textContent] = VIEW_EMPTY[filter.view];
+  $("noMatch").hidden = !inThisView || visible.length > 0;
   if (selectedId) fillPanel(false);
   for (const [id, until] of liveUntil) if (until <= now) liveUntil.delete(id);
   for (const [id, until] of landingUntil) if (until <= now) landingUntil.delete(id);
@@ -347,9 +369,11 @@ async function setArchived(id: string, archived: boolean): Promise<void> {
   if (!email) return;
   const { archivedAt: _, ...rest } = email;
   await db.putEmail(archived ? { ...rest, archivedAt: new Date().toISOString() } : rest);
-  if (selectedId === id && archived) closePanel(false);
+  // The email leaves the view it was in, so its panel goes too.
+  if (selectedId === id) closePanel(false);
   await load();
-  toast(archived ? `Archived the email to ${email.to[0] ?? "nobody"}.` : "Moved back to the main list.", {
+  const home = email.kind === "general" ? "General" : "Job outreach";
+  toast(archived ? `Archived the email to ${email.to[0] ?? "nobody"}.` : `Moved back to ${home}.`, {
     label: "Undo",
     run: () => void setArchived(id, !archived),
   });
@@ -426,6 +450,16 @@ chips.insertAdjacentHTML(
   "beforeend",
   CHIPS.map(([status, label]) => `<button type="button" class="chip" role="radio" aria-checked="false" data-status="${status}">${label} <span class="count">0</span></button>`).join(""),
 );
+viewTabs.insertAdjacentHTML(
+  "beforeend",
+  VIEWS.map(([view, label]) => `<button type="button" class="chip" role="radio" aria-checked="false" data-view="${view}">${label} <span class="count">0</span></button>`).join(""),
+);
+viewTabs.addEventListener("click", (e) => {
+  const tab = (e.target as HTMLElement).closest<HTMLElement>(".chip");
+  if (!tab) return;
+  filter.view = tab.dataset.view as View;
+  render();
+});
 chips.addEventListener("click", (e) => {
   const chip = (e.target as HTMLElement).closest<HTMLElement>(".chip");
   if (!chip) return;
@@ -456,7 +490,7 @@ table.querySelector("thead")!.addEventListener("click", (e) => {
   render();
 });
 $("clearFilters").addEventListener("click", () => {
-  filter = { ...DEFAULT_FILTER };
+  filter = { ...DEFAULT_FILTER, view: filter.view };
   syncControls();
   render();
 });
@@ -548,8 +582,9 @@ document.addEventListener("visibilitychange", () => {
 setInterval(() => {
   if (document.visibilityState === "visible") void sync();
 }, POLL_MS);
-addEventListener("resize", () => placeIndicator(false));
-void document.fonts.ready.then(() => placeIndicator(false));
+const placeAll = () => [chips, viewTabs].forEach((g) => placeIndicator(g, false));
+addEventListener("resize", placeAll);
+void document.fonts.ready.then(placeAll);
 
 renderSkeleton();
 void loadDemoData()

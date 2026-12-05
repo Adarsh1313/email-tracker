@@ -127,6 +127,10 @@ svg.icon { width: var(--icon-size); height: var(--icon-size); stroke: currentCol
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-4); flex-wrap: wrap; }
 .toolbar-sub { justify-content: flex-start; gap: var(--space-5); padding-block: var(--space-2) var(--space-4); }
 
+/* Views (Job outreach / General / Archived) sit above the filters, a step larger, with a rule under them. */
+.chips.views { display: flex; margin-top: var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--hairline) solid var(--rule); }
+.views .chip { font-size: var(--text-body); }
+
 /* Filters sit in a raised band that sticks to the top; the table header sticks under it. */
 .filter-band {
   position: sticky; top: 0; z-index: 4; margin-top: var(--space-2); padding-inline: var(--space-4);

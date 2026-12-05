@@ -17,8 +17,12 @@ describe("hubSummaries", () => {
   it("maps a row to what the hub expects", () => {
     expect(hubSummaries([row({ repliedAt: "2026-12-03T00:00:00Z" })], now)).toEqual([{
       tracker_id: "e1", recipient: "asha@acme.io", company: "Acme", subject: "Hi", thread_id: "th1", sent_at: "2026-12-01T10:00:00Z",
-      first_open_at: "2026-12-01T12:00:00Z", last_activity_at: "2026-12-02T09:00:00Z", opens: 2, replied: true, bounced: false,
+      first_open_at: "2026-12-01T12:00:00Z", last_activity_at: "2026-12-02T09:00:00Z", opens: 2, replied: true, bounced: false, archived_at: null,
     }]);
+  });
+
+  it("sends the archive time, so the hub can hide archived emails too", () => {
+    expect(hubSummaries([row({ archivedAt: "2026-12-04T00:00:00Z" })], now)[0].archived_at).toBe("2026-12-04T00:00:00Z");
   });
 
   it("leaves out seed tests, rows without a recipient and old emails", () => {

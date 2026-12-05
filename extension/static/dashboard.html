@@ -47,6 +47,9 @@
       </div>
 
       <div class="filter-band" id="filterBand">
+      <div class="chips views" role="radiogroup" aria-label="View" id="viewTabs">
+        <span class="indicator" aria-hidden="true"></span>
+      </div>
       <div class="toolbar">
         <div class="chips" role="radiogroup" aria-label="Status" id="statusChips">
           <span class="indicator" aria-hidden="true"></span>
@@ -112,6 +115,10 @@
         <h2>No tracked emails yet</h2>
         <p>Send an email from Gmail as usual. It will show up here, and you'll see the moment it's opened.</p>
         <p class="faint caption">Check that the tracker is set up first in <a href="settings.html">Settings</a>.</p>
+      </div>
+      <div class="empty" id="emptyView" hidden>
+        <h2 id="emptyViewTitle"></h2>
+        <p id="emptyViewText"></p>
       </div>
       <div class="empty" id="noMatch" hidden>
         <h2>No emails match</h2>

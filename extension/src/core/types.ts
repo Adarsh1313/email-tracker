@@ -24,6 +24,8 @@ export interface SelfView {
 
 export type RoleType = "" | "founder" | "hiring_manager" | "recruiter" | "other";
 
+export type EmailKind = "job" | "general";
+
 export type Status = "bounced" | "replied" | "opened" | "opened_uncertain" | "not_opened" | "untracked";
 
 export interface TrackedEmail {
@@ -49,8 +51,10 @@ export interface TrackedEmail {
   /** Mail app the reply came from, e.g. "Superhuman", when its signature shows it. */
   replyClient?: string;
   bouncedAt?: string;
-  /** Hidden from the main list; shown under the Archived filter. */
+  /** Hidden from the Job and General views; shown under Archived, history kept. */
   archivedAt?: string;
+  /** "general" is outreach not tied to a job or role. Missing means "job". */
+  kind?: EmailKind;
 }
 
 /** An open event after classification, stored locally. */

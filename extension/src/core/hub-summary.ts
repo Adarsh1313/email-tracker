@@ -14,6 +14,8 @@ export interface HubSummary {
   opens: number;
   replied: boolean;
   bounced: boolean;
+  /** Null when not archived, so unarchiving clears it on the hub's upsert. */
+  archived_at: string | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -36,6 +38,7 @@ export function hubSummaries(rows: EmailRow[], now: number, days = 90): HubSumma
       opens: r.openCount,
       replied: !!e.repliedAt,
       bounced: !!e.bouncedAt,
+      archived_at: e.archivedAt ?? null,
     }];
   });
 }

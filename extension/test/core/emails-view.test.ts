@@ -11,6 +11,7 @@ import {
   sortRows,
   timelineOf,
   type EmailFilter,
+  type View,
 } from "../../src/core/emails-view";
 import type { EmailRow } from "../../src/core/rows";
 import type { ClassifiedOpen, Classification, Status, TrackedEmail } from "../../src/core/types";
@@ -107,21 +108,33 @@ describe("needsFollowUp (follow-up window of 3 days)", () => {
   });
 });
 
-describe("archived emails", () => {
-  const live = row({ id: "live" });
-  const archived = row({ id: "old", archivedAt: ago(1) });
-  const f = (status: EmailFilter["status"]) =>
-    filterRows([live, archived], { status, role: "any", rangeDays: null, search: "" }, NOW, 3).map((r) => r.email.id);
+describe("views", () => {
+  const job = row({ id: "job" });
+  const legacy = row({ id: "legacy", kind: undefined });
+  const general = row({ id: "general", kind: "general" });
+  const archivedJob = row({ id: "oldJob", archivedAt: ago(1) });
+  const archivedGeneral = row({ id: "oldGeneral", kind: "general", archivedAt: ago(1), status: "replied" });
+  const all = [job, legacy, general, archivedJob, archivedGeneral];
+  const f = (view: View, status: EmailFilter["status"] = "all") =>
+    filterRows(all, { view, status, role: "any", rangeDays: null, search: "" }, NOW, 3).map((r) => r.email.id);
 
-  it("leave every list except Archived", () => {
-    expect(f("all")).toEqual(["live"]);
-    expect(f("not_opened")).toEqual(["live"]);
-    expect(f("archived")).toEqual(["old"]);
+  it("splits live emails by kind (missing kind is job)", () => {
+    expect(f("job")).toEqual(["job", "legacy"]);
+    expect(f("general")).toEqual(["general"]);
+  });
+
+  it("moves archived emails of either kind to Archived only", () => {
+    expect(f("archived")).toEqual(["oldJob", "oldGeneral"]);
+    expect(f("job", "not_opened")).toEqual(["job", "legacy"]);
+  });
+
+  it("keeps status filters working inside Archived", () => {
+    expect(f("archived", "replied")).toEqual(["oldGeneral"]);
   });
 });
 
 describe("filterRows", () => {
-  const all: EmailFilter = { status: "all", role: "any", rangeDays: null, search: "" };
+  const all: EmailFilter = { view: "job", status: "all", role: "any", rangeDays: null, search: "" };
   const opened = row({ id: "opened", sentAt: ago(5), status: "opened", firstOpenAt: ago(4), role: "founder" });
   const uncertain = row({ id: "uncertain", status: "opened_uncertain", firstOpenAt: ago(0.5) });
   const replied = row({ id: "replied", sentAt: ago(10), status: "replied", to: ["marcus@linear.app"], company: "Linear", role: "recruiter" });
