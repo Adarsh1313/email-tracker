@@ -1,5 +1,5 @@
 // npm run demo-data
-// Writes extension/dist/demo-data.json: about 20 fake emails (opens, replies, a bounce)
+// Writes extension/dist/demo-data.json: about 100 fake emails (opens, replies, a bounce)
 // that the dashboard imports the next time it opens. Build the extension first.
 // Remove them with Settings > Delete all my local data. Every address is on example.com.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -91,7 +91,47 @@ function day(n) {
   return n * DAY;
 }
 
+// Stats demo: 80 more emails over ~70 days, spread over mail providers and both kinds. The last
+// 7 days have 2 bounces and few Gmail opens (against the 7 days before), so both Deliverability
+// warnings trip. Domains are fake; `providers` stands in for the cached MX lookups.
+const providers = [];
+const PROVIDER_BY_DIGIT = (d) => (d < 5 ? "gmail" : d < 8 ? "outlook" : d < 9 ? "apple" : "other");
+const roles = ["founder", "hiring_manager", "recruiter", "founder", ""];
+for (let j = 0; j < 80; j++) {
+  const age = j < 24 ? j * 0.3 + rand() * 0.2 : j < 52 ? 7.2 + (j - 24) * 0.5 : 21 + (j - 52) * 1.8;
+  const sentAt = now - age * DAY - 3 * HOUR;
+  const provider = PROVIDER_BY_DIGIT(j % 10);
+  const domain = `democo${j}.example.com`;
+  providers.push({ domain, provider, checkedAt: iso(now), demo: true });
+  const token = `demo-x${String(j).padStart(2, "0")}-${Math.floor(rand() * 1e9).toString(36)}`;
+  const email = {
+    id: token, token, tracked: true, to: [`pat@${domain}`], subject: `Hello from the demo, batch ${j}`,
+    sentAt: iso(sentAt), company: `Demo Co ${j}`, role: roles[j % roles.length],
+    variant: j % 3 === 2 && age > 21 ? "C" : j % 2 ? "B" : "A", seedTest: false,
+    ...(j % 7 === 3 ? { kind: "general" } : {}),
+  };
+  const recent = j < 24;
+  const opened = provider === "gmail" ? (recent ? j === 0 || j === 14 : j % 5 < 3) : j % 3 === 0;
+  if (j === 3 || j === 17) email.bouncedAt = iso(sentAt + 3 * MIN);
+  else {
+    if (opened) {
+      const apple = provider === "apple";
+      opens.push({
+        id: openId--, token, ts: iso(sentAt + (2 + rand() * 20) * HOUR),
+        user_agent: apple ? "Mozilla/5.0 (Macintosh)" : "Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)",
+        asn: apple ? 714 : 15169, as_org: apple ? "Apple Inc." : "Google LLC", country: "US", ip_hash: `demo${Math.floor(rand() * 1e6)}`,
+        registered_at: iso(sentAt + 800),
+      });
+    }
+    if (j % 11 === 0 && j > 0) {
+      email.repliedAt = iso(sentAt + 30 * HOUR);
+      email.repliedBy = "Pat";
+    }
+  }
+  emails.push(email);
+}
+
 mkdirSync(dist, { recursive: true });
-writeFileSync(join(dist, "demo-data.json"), JSON.stringify({ id: `demo-${now}`, emails, opens }));
+writeFileSync(join(dist, "demo-data.json"), JSON.stringify({ id: `demo-${now}`, emails, opens, providers }));
 console.log(`Wrote ${emails.length} fake emails and ${opens.length} opens to extension/dist/demo-data.json.`);
 console.log("Open the extension's dashboard to see them. Remove them with Settings > Delete all my local data.");

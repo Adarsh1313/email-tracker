@@ -61,6 +61,8 @@ export interface ProviderEntry {
   domain: string;
   provider: Provider;
   checkedAt: string;
+  /** From `npm run demo-data`; removed with the demo emails. */
+  demo?: boolean;
 }
 
 export const db = {
@@ -131,8 +133,10 @@ export const db = {
   /** Removes only the fake records from `npm run demo-data` (emails with ids "demo-…", opens with negative ids). Returns how many emails went. */
   async removeDemo(): Promise<number> {
     const emails = (await this.allEmails()).filter((e) => e.id.startsWith("demo-"));
-    const tx = (await open()).transaction(["emails", "opens", "overrides"], "readwrite");
+    const demoDomains = (await this.allProviders()).filter((p) => p.demo).map((p) => p.domain);
+    const tx = (await open()).transaction(["emails", "opens", "overrides", "providers"], "readwrite");
     for (const e of emails) tx.objectStore("emails").delete(e.id);
+    for (const d of demoDomains) tx.objectStore("providers").delete(d);
     tx.objectStore("opens").delete(IDBKeyRange.upperBound(-1));
     tx.objectStore("overrides").delete(IDBKeyRange.upperBound(-1));
     await new Promise<void>((resolve, reject) => {

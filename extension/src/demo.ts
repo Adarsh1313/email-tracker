@@ -2,12 +2,14 @@
 // it once per file (by id). Demo records have ids starting "demo-"; "Remove demo
 // data" in Settings deletes just those.
 import type { OpenEvent, TrackedEmail } from "./core/types";
-import { db } from "./db";
+import { db, type ProviderEntry } from "./db";
 
 interface DemoFile {
   id: string;
   emails: TrackedEmail[];
   opens: OpenEvent[];
+  /** Stand-ins for cached MX lookups, so Stats has providers without the network. */
+  providers?: ProviderEntry[];
 }
 
 /** Returns true when new demo data was imported. */
@@ -19,6 +21,7 @@ export async function loadDemoData(): Promise<boolean> {
     if ((await db.getMeta<string>("demoLoaded")) === demo.id) return false;
     for (const email of demo.emails) await db.putEmail(email);
     await db.putOpens(demo.opens);
+    for (const entry of demo.providers ?? []) await db.putProvider(entry);
     await db.setMeta("demoLoaded", demo.id);
     return true;
   } catch {

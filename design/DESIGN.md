@@ -64,6 +64,43 @@ Each has default, hover, pressed, focus, disabled and (where relevant) loading, 
 - **Side panel:** timeline of events (sent, opens with classification, reply, bounce) + tag editor.
 - **Toast, skeleton rows, empty state, error banner, health card** (ok / warning).
 
+## Stats
+The Stats page (Emails | Stats switch, then Job / General / All and 7d / 30d / 90d / All segmented controls) is a ledger too.
+No cards. Counting rules are in `docs/specs/stats-view.md`.
+
+- **Breakdown row:** the Emails row at `--row-height`, hairline rules, no zebra. Columns: group name (`--text-body`),
+  n (`--numeric`, `--ink-muted`), open rate, reply rate. A rate is the percentage in `--numeric` plus an inline bar.
+  Column headers use `--text-overline`. Sorted by n, descending; "Other" and "No variant" sit where their n puts them,
+  except variant "Other", which is always last.
+- **Inline bar:** 4px high, `--radius-control`, track `--paper-sunken`, fill `--ink-opened` (open rate) or
+  `--ink-replied` (reply rate), width = the rate. The rate in text is the value; the bar only compares rows.
+  Bars don't animate. An empty denominator shows "—" and no bar.
+- **Small sample** (rate denominator under 10): the whole row drops to `--ink-faint` text with the bar at
+  `--disabled-opacity`, and the n cell reads "n=7 · small sample". The rate still shows. No warning colour: it is
+  doubt, not an error.
+- **Headline strip:** the existing strip. Numbers stay `--ink`, no deltas or arrows. The open-rate footnote
+  ("18% uncertain") is `--text-caption` in `--ink-muted`.
+- **Deliverability note:** one line in `--ink-muted` when fine. When a rule trips it becomes the health card in
+  warning state (`--ink-uncertain` on `--ink-uncertain-wash`, with a "!" mark and the sentence; never colour alone).
+- **Weekly chart** (checked against the dataviz skill):
+  - Form: grouped bars, three per ISO week (sent, opened, replied), one y-axis in emails. Not a line: weeks are
+    counts of separate events, and bars read small numbers honestly.
+  - Series order is fixed: sent `--ink`, opened `--ink-opened`, replied `--ink-replied`. The colours follow the
+    status, never the rank. The three are separated by a 2px `--paper` gap and by position, since green and ink
+    are close under tritanopia; a legend (always shown, three entries, each with its swatch) carries identity,
+    and a screen-reader table of the same numbers sits under the chart.
+  - Marks: bars 8px wide at most, 4px radius on the top end, anchored to the baseline. Gridlines are `--rule`
+    hairlines, at most 4, with no axis line. Tick labels `--text-caption` `--ink-faint`; week labels are the
+    Monday's day and month ("30 Nov"), thinned to avoid collisions. No value labels on bars; the tooltip on
+    hover or focus gives the week's three numbers in `--paper-raised` with `--shadow-float`.
+  - No trend line, no smoothing, no dual axis. Reply-rate or open-rate lines are not drawn: rates belong to the tables.
+  - Palette check (validator, light and dark): contrast against paper passes 3:1 for all three; green/indigo
+    separation passes (ΔE 18 deutan, 19.5 normal). The validator's lightness-band and chroma-floor checks fail by
+    design, because ink is neutral and the status inks are muted. The ink-to-green tritan separation is under the
+    floor, which is why the gap, the legend and the table are required here.
+- **Motion:** none on load. The segmented controls and the tab content swap use the existing tokens. Bars and
+  the chart do not animate.
+
 ## Voice
 - Short, plain, sentence case. Facts first: "Opened 2h ago", "No reply yet", "Bounced: address not found".
 - Name the thing, not the feeling. No exclamation marks, no "Oops", no "Awesome".
@@ -109,5 +146,4 @@ Reduced motion: every duration becomes 0, things jump to their end state, and th
 ## Open questions
 - Fonts are loaded from Google Fonts in `system.html` only; bundle Newsreader and Inter Tight woff2 into
   the extension when building slice 7.
-- Stats charts (slice 9): bars in ink with status inks only for open/reply series; check with the dataviz skill then.
 - Should the compose toggle show the eye icon, or a tiny stamp to echo the signature? Decide in the polish pass.
