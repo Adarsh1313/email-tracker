@@ -25,6 +25,8 @@ import { db } from "../db";
 import { getGmailState, type GmailState } from "../gmail";
 import { send, type DataChanged } from "../messages";
 import { getSettings } from "../settings";
+import { placeIndicator } from "./indicator";
+import { initStats, placeStatsIndicators, refreshStats } from "./stats";
 
 type Mark = Status | "self";
 
@@ -76,6 +78,7 @@ const chips = $("statusChips");
 const viewTabs = $("viewTabs");
 
 let rows: EmailRow[] = [];
+let page: "emails" | "stats" = "emails";
 let followUpDays = 3;
 let loaded = false;
 let filter: EmailFilter = { ...DEFAULT_FILTER };
@@ -139,16 +142,6 @@ async function load(): Promise<void> {
 
 // ---------- Table ----------
 
-function placeIndicator(group: HTMLElement, animate: boolean): void {
-  const active = group.querySelector<HTMLElement>('[aria-checked="true"]');
-  const indicator = group.querySelector<HTMLElement>(".indicator")!;
-  if (!active) return;
-  indicator.classList.toggle("no-anim", !animate);
-  indicator.style.width = `${active.offsetWidth}px`;
-  indicator.style.height = `${active.offsetHeight}px`;
-  indicator.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
-}
-
 function renderChips(now: number): void {
   for (const chip of chips.querySelectorAll<HTMLButtonElement>(".chip")) {
     const status = chip.dataset.status as StatusFilter;
@@ -196,6 +189,7 @@ function rowHTML(row: EmailRow, now: number): string {
 
 function render(): void {
   const now = Date.now();
+  if (page === "stats") refreshStats();
   renderChips(now);
   for (const th of table.querySelectorAll<HTMLElement>("th[data-sort]")) {
     if (th.dataset.sort === sortKey) th.setAttribute("aria-sort", sortDir === "asc" ? "ascending" : "descending");
@@ -589,11 +583,38 @@ document.addEventListener("visibilitychange", () => {
 setInterval(() => {
   if (document.visibilityState === "visible") void sync();
 }, POLL_MS);
-const placeAll = () => [chips, viewTabs].forEach((g) => placeIndicator(g, false));
+const pageTabs = $("pageTabs");
+
+/** Emails | Stats. The shown page fades in; the first placement and reduced-motion jump. */
+function showPage(next: "emails" | "stats", animate: boolean): void {
+  page = next;
+  $("emailsPage").hidden = next !== "emails";
+  $("statsPage").hidden = next !== "stats";
+  for (const chip of pageTabs.querySelectorAll<HTMLElement>(".chip")) chip.setAttribute("aria-checked", String(chip.dataset.value === next));
+  placeIndicator(pageTabs, animate);
+  const shown = $(next === "emails" ? "emailsPage" : "statsPage");
+  if (animate) {
+    shown.classList.remove("is-swapping");
+    void shown.offsetWidth; // restart the fade
+    shown.classList.add("is-swapping");
+  }
+  if (next === "stats") {
+    refreshStats();
+    placeStatsIndicators();
+  } else {
+    [chips, viewTabs].forEach((g) => placeIndicator(g, false));
+  }
+}
+
+const placeAll = () => {
+  [chips, viewTabs, pageTabs].forEach((g) => placeIndicator(g, false));
+  placeStatsIndicators();
+};
 addEventListener("resize", placeAll);
 void document.fonts.ready.then(placeAll);
 
 renderSkeleton();
+void initStats(() => rows, showPage);
 void loadDemoData()
   .then(() => load())
   .then(() => sync());

@@ -82,6 +82,7 @@
   --cell-max: 16rem;             /* widest table cell before it truncates */
   --prose-max: 26rem;            /* empty-state copy */
   --disabled-opacity: 0.45;      /* disabled buttons */
+  --bar-width: 6rem;             /* inline rate bar on Stats breakdown rows */
   --count-opacity: 0.7;          /* counts inside chips */
 
   /* ---- Shape ---- */

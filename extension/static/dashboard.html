@@ -46,6 +46,11 @@
         <span id="bannerText"></span>
       </div>
 
+      <div class="chips pages" role="radiogroup" aria-label="Page" id="pageTabs">
+        <span class="indicator" aria-hidden="true"></span>
+      </div>
+
+      <div id="emailsPage">
       <div class="filter-band" id="filterBand">
       <div class="chips views" role="radiogroup" aria-label="View" id="viewTabs">
         <span class="indicator" aria-hidden="true"></span>
@@ -125,6 +130,23 @@
         <p>Nothing fits these filters.</p>
         <button type="button" class="btn btn-secondary" id="clearFilters">Clear filters</button>
       </div>
+      </div>
+
+      <section id="statsPage" hidden aria-label="Stats">
+        <div class="toolbar stats-controls">
+          <div class="chips" role="radiogroup" aria-label="Kind of outreach" id="statsKind"><span class="indicator" aria-hidden="true"></span></div>
+          <div class="chips" role="radiogroup" aria-label="Range" id="statsRange"><span class="indicator" aria-hidden="true"></span></div>
+          <output class="caption faint" id="statsChecking" hidden aria-live="polite">Checking mail providers…</output>
+        </div>
+        <div class="empty" id="statsEmpty" hidden>
+          <h2>No emails in this range</h2>
+          <p>Try a longer range, or switch between Job, General and All.</p>
+        </div>
+        <div id="statsBody">
+          <div class="headline" id="statsHeadline"></div>
+          <div class="stats-tables" id="statsTables"></div>
+        </div>
+      </section>
     </main>
 
     <aside class="panel" id="panel" aria-label="Email details" aria-hidden="true">
