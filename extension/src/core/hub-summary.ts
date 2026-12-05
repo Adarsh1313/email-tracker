@@ -14,6 +14,8 @@ export interface HubSummary {
   opens: number;
   replied: boolean;
   bounced: boolean;
+  /** "general" is outreach not tied to a job, so the hub can show it apart from roles. */
+  kind: "job" | "general";
   /** Null when not archived, so unarchiving clears it on the hub's upsert. */
   archived_at: string | null;
 }
@@ -38,6 +40,7 @@ export function hubSummaries(rows: EmailRow[], now: number, days = 90): HubSumma
       opens: r.openCount,
       replied: !!e.repliedAt,
       bounced: !!e.bouncedAt,
+      kind: e.kind ?? "job",
       archived_at: e.archivedAt ?? null,
     }];
   });

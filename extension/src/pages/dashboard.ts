@@ -19,7 +19,7 @@ import {
   type View,
 } from "../core/emails-view";
 import { buildRows, type EmailRow } from "../core/rows";
-import type { RoleType, Status, TrackedEmail } from "../core/types";
+import type { EmailKind, RoleType, Status, TrackedEmail } from "../core/types";
 import { getColumns, saveColumns, type ColumnPrefs } from "../columns";
 import { db } from "../db";
 import { getGmailState, type GmailState } from "../gmail";
@@ -267,6 +267,7 @@ function fillPanel(resetForm: boolean): void {
   $<HTMLAnchorElement>("pGmail").href = gmailUrl(email);
   if (resetForm) {
     const form = $<HTMLFormElement>("tags");
+    (form.elements.namedItem("kind") as HTMLSelectElement).value = email.kind ?? "job";
     (form.elements.namedItem("company") as HTMLInputElement).value = email.company;
     (form.elements.namedItem("role") as HTMLSelectElement).value = email.role;
     (form.elements.namedItem("variant") as HTMLInputElement).value = email.variant;
@@ -306,8 +307,10 @@ async function saveTags(event: SubmitEvent): Promise<void> {
   const email = selectedId ? await db.getEmail(selectedId) : undefined;
   if (!email) return;
   const data = new FormData(event.target as HTMLFormElement);
+  const kind = String(data.get("kind") ?? "job") as EmailKind;
   await db.putEmail({
     ...email,
+    kind,
     company: String(data.get("company") ?? "").trim(),
     role: String(data.get("role") ?? "") as RoleType,
     variant: String(data.get("variant") ?? "").trim(),
@@ -318,7 +321,11 @@ async function saveTags(event: SubmitEvent): Promise<void> {
   void button.offsetWidth; // restart the confirm animation
   button.classList.add("is-confirmed");
   confirmTimer = setTimeout(() => button.classList.remove("is-confirmed"), tokenMs("--duration-confirm"));
+  // A live email whose type changed now belongs to the other view.
+  const moved = !email.archivedAt && (email.kind ?? "job") !== kind;
+  if (moved) closePanel(false);
   await load();
+  if (moved) toast(`Moved to ${kind === "general" ? "General" : "Job outreach"}.`);
 }
 
 // ---------- Delete with undo ----------
