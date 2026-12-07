@@ -35,6 +35,47 @@ const FAILURE_TEXT: Record<string, string> = {
   "no-body": "Sent without tracking: couldn't find the email body.",
 };
 
+// ---- Lost contact with the extension -----------------------------------------
+// When the extension is reloaded or updated, this script keeps running in open
+// Gmail tabs but can no longer reach it, and the injected CSS may be gone.
+// Sends then go out untracked, so say so plainly and keep saying it.
+
+function extensionAlive(): boolean {
+  try {
+    return !!chrome.runtime?.id;
+  } catch {
+    return false;
+  }
+}
+
+let disconnectedShown = false;
+
+function showDisconnected() {
+  for (const toggle of document.querySelectorAll<HTMLElement>(".et-toggle")) {
+    toggle.setAttribute("aria-checked", "false");
+    toggle.dataset.reason = "disconnected";
+    toggle.title = "Not tracked: reload Gmail to reconnect Email Tracker";
+    toggle.setAttribute("aria-label", toggle.title);
+  }
+  if (disconnectedShown) return;
+  disconnectedShown = true;
+  // Inline styles: the extension's stylesheet can't be relied on in this state.
+  const bar = document.createElement("div");
+  bar.setAttribute("role", "alert");
+  bar.style.cssText =
+    "position:fixed;inset-block-start:0.75rem;inset-inline-start:50%;transform:translateX(-50%);z-index:2147483647;" +
+    "display:flex;gap:0.75rem;align-items:center;padding:0.625rem 1rem;border-radius:0.5rem;" +
+    "background:CanvasText;color:Canvas;font:500 0.875rem/1.4 system-ui,sans-serif;";
+  bar.textContent = "Email Tracker lost contact with this tab. Emails you send now are not tracked.";
+  const reload = document.createElement("button");
+  reload.type = "button";
+  reload.textContent = "Reload Gmail";
+  reload.style.cssText = "font:inherit;padding:0.25rem 0.625rem;border:0;border-radius:0.375rem;cursor:pointer;";
+  reload.addEventListener("click", () => location.reload());
+  bar.append(reload);
+  document.body.append(bar);
+}
+
 // ---- Toggle ----------------------------------------------------------------
 
 async function renderToggle(compose: gmail.Compose) {
@@ -148,6 +189,8 @@ async function prepareAndSend(compose: gmail.Compose) {
 }
 
 function holdBack(e: Event, compose: gmail.Compose) {
+  // Fail open: with no extension to talk to, let Gmail send it as is.
+  if (!extensionAlive()) return showDisconnected();
   e.preventDefault();
   e.stopImmediatePropagation();
   if (e.type === "click" || e.type === "keydown") prepareAndSend(compose);
@@ -199,6 +242,7 @@ function reportSelfViews() {
 let scheduled = false;
 function scan() {
   scheduled = false;
+  if (!extensionAlive()) return showDisconnected();
   for (const compose of gmail.findComposes()) {
     if (!compose.root.querySelector(".et-toggle")) renderToggle(compose);
   }
