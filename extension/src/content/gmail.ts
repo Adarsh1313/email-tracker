@@ -48,9 +48,23 @@ function extensionAlive(): boolean {
   }
 }
 
+// The extension re-injects this script into open tabs after a reload. The
+// newest copy claims the tab through the DOM (shared by every copy) and clears
+// the old copy's controls; a cut-off copy that has been replaced steps aside.
+const instance = String(Date.now() + Math.random());
+const root = document.documentElement;
+root.dataset.etInstance = instance;
+for (const el of document.querySelectorAll(".et-toggle, .et-split, .et-chip, .et-banner, .et-disconnected")) el.remove();
+
+/** False once a newer copy of this script has taken over the tab. */
+function inCharge(): boolean {
+  return root.dataset.etInstance === instance;
+}
+
 let disconnectedShown = false;
 
 function showDisconnected() {
+  if (!inCharge()) return;
   for (const toggle of document.querySelectorAll<HTMLElement>(".et-toggle")) {
     toggle.setAttribute("aria-checked", "false");
     toggle.dataset.reason = "disconnected";
@@ -61,6 +75,7 @@ function showDisconnected() {
   disconnectedShown = true;
   // Inline styles: the extension's stylesheet can't be relied on in this state.
   const bar = document.createElement("div");
+  bar.className = "et-disconnected";
   bar.setAttribute("role", "alert");
   bar.style.cssText =
     "position:fixed;inset-block-start:0.75rem;inset-inline-start:50%;transform:translateX(-50%);z-index:2147483647;" +

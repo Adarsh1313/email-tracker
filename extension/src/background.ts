@@ -215,6 +215,25 @@ chrome.notifications.onClicked.addListener(() => {
 
 // While Chrome is open: opens every minute; Gmail replies and bounces every
 // 5 minutes (slower, to stay light on Gmail quota).
+/**
+ * A reload or update cuts open Gmail tabs off from the extension, and Chrome
+ * doesn't inject manifest content scripts into tabs that are already open. So
+ * re-inject into them; otherwise sends there go out untracked until the tab is
+ * reloaded. A tab that can't be injected (discarded, still loading) is skipped.
+ */
+async function reattachGmailTabs(): Promise<void> {
+  for (const tab of await chrome.tabs.query({ url: "https://mail.google.com/*" })) {
+    if (tab.id === undefined || tab.discarded) continue;
+    const target = { tabId: tab.id };
+    try {
+      await chrome.scripting.insertCSS({ target, files: ["gmail.css"] });
+      await chrome.scripting.executeScript({ target, files: ["gmail.js"] });
+    } catch (err) {
+      console.warn("[email-tracker] couldn't re-attach to a Gmail tab", err);
+    }
+  }
+}
+
 const SYNC_ALARM = "sync";
 const GMAIL_ALARM = "gmail";
 function createAlarms(): void {
@@ -222,6 +241,7 @@ function createAlarms(): void {
   chrome.alarms.create(GMAIL_ALARM, { periodInMinutes: 5 });
 }
 chrome.runtime.onInstalled.addListener(createAlarms);
+chrome.runtime.onInstalled.addListener(() => void reattachGmailTabs());
 chrome.runtime.onStartup.addListener(createAlarms);
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === GMAIL_ALARM) void runGmailSync();
