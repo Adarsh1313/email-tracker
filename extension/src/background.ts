@@ -1,5 +1,6 @@
 // Background service worker: token registration, local records, sync.
 import { newToken, pixelUrl } from "./core/pixel";
+import { cancelledIds } from "./core/schedule";
 import { pushToHub } from "./hub-sync";
 import { backfillProviders, domainsToLookUp } from "./providers";
 import { isNeverTrack, isSeedSend, prefillTags } from "./core/tags";
@@ -129,6 +130,12 @@ async function handle(msg: Message): Promise<unknown> {
       await db.addSelfViews(msg.tokens.map((token) => ({ token, ts: msg.ts })));
       notifyDataChanged();
       return;
+    case "cancel-scheduled": {
+      const ids = cancelledIds(await db.allEmails(), msg.tokens, msg.subjects, Date.now());
+      for (const id of ids) await db.deleteEmail(id);
+      if (ids.length) notifyDataChanged();
+      return ids.length;
+    }
     case "get-config":
       await db.setMeta("gmailTabSeenAt", new Date().toISOString());
       return { trackerHost: (await getSettings()).trackerHost } satisfies ContentConfig;

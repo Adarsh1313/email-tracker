@@ -15,6 +15,12 @@ const SEL = {
   schedulePresetTime: ".Ay",
   /** The date picker's "Schedule send" button; its date and time are the dialog's two text inputs. */
   scheduleOk: 'button[data-mdc-dialog-action="ok"]',
+  /** "Cancel send" on an open scheduled message (button in its "Send scheduled for…" banner), and in the toolbar (acts on checked rows or the open thread). Verified Dec 2026. */
+  cancelInMessage: "div.bzc-Uw-LV-Zr button",
+  cancelInToolbar: 'div[role="button"][act="320"]',
+  /** One message in an open thread. */
+  message: "div.adn",
+  checkedRow: 'tr.zA:has([role="checkbox"][aria-checked="true"])',
   subjectInput: 'input[name="subjectbox"]',
   /** Hidden field in every compose's form, new or reopened from Drafts. */
   composeForm: 'input[name="composeid"]',
@@ -96,6 +102,27 @@ export function scheduleCommit(el: Element | null): { target: HTMLElement; timeT
     return { target: ok, timeText: date && time ? `${date} ${time}` : "" };
   }
   return null;
+}
+
+/**
+ * What a "Cancel send" click cancels: image sources of the scheduled messages
+ * it applies to (their pixels name the tokens), and the subjects of checked
+ * list rows (whose bodies aren't on the page). Null when `el` isn't one.
+ */
+export function cancelScheduled(el: Element | null): { srcs: string[]; subjects: string[] } | null {
+  if (!el) return null;
+  const imgSrcs = (root: ParentNode) =>
+    [...root.querySelectorAll(`${SEL.messageBody} img`)].map((img) => img.getAttribute("src") ?? "");
+  const inMessage = el.closest(SEL.cancelInMessage);
+  if (inMessage) {
+    const msg = inMessage.closest(SEL.message);
+    return msg ? { srcs: imgSrcs(msg), subjects: [] } : null;
+  }
+  if (!el.closest(SEL.cancelInToolbar)) return null;
+  const subjects = [...document.querySelectorAll(SEL.checkedRow)]
+    .map((tr) => tr.querySelector(SEL.listSubject)?.textContent?.trim() ?? "")
+    .filter(Boolean);
+  return { srcs: subjects.length ? [] : imgSrcs(document), subjects };
 }
 
 /** Replays a click we held back on any element. */

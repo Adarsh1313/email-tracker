@@ -19,3 +19,22 @@ export function scheduledAt(text: string, now: number): string | null {
   }
   return null;
 }
+
+/**
+ * Ids of the records a cancelled Schedule send should drop: matched by pixel
+ * token, or by subject when only the list row was seen. Only records whose
+ * send time is still ahead count, so a cancel can never remove a sent email.
+ */
+export function cancelledIds(
+  emails: { id: string; token: string | null; subject: string; sentAt: string }[],
+  tokens: string[],
+  subjects: string[],
+  now: number,
+): string[] {
+  const tokenSet = new Set(tokens);
+  const subjectSet = new Set(subjects.map((s) => s.trim()));
+  return emails
+    .filter((e) => Date.parse(e.sentAt) > now)
+    .filter((e) => (e.token !== null && tokenSet.has(e.token)) || subjectSet.has(e.subject.trim()))
+    .map((e) => e.id);
+}

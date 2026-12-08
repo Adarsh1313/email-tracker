@@ -293,6 +293,20 @@ function holdSchedule(e: Event, commit: ReturnType<typeof gmail.scheduleCommit>)
   prepareAndSend(compose, { sentAt, release: () => gmail.replayClick(commit.target) });
 }
 
+// Cancelling a scheduled send drops its record (the email never went out).
+// Read before Gmail swaps the view; the click itself goes through untouched.
+document.addEventListener(
+  "click",
+  (e) => {
+    if (!e.isTrusted || !config.trackerHost || !extensionAlive()) return;
+    const cancel = gmail.cancelScheduled(e.target as Element);
+    if (!cancel) return;
+    const tokens = cancel.srcs.map((src) => trackerTokenFromSrc(src, config.trackerHost)).filter((t): t is string => t !== null);
+    if (tokens.length || cancel.subjects.length) send({ type: "cancel-scheduled", tokens, subjects: cancel.subjects });
+  },
+  true,
+);
+
 // ---- Self-views: me reading my own tracked emails --------------------------
 
 const reported = new Map<string, number>();

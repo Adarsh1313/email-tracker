@@ -5,6 +5,7 @@ export type Message =
   | { type: "prepare-send"; to: string[]; subject: string; sentAt: string; trackingOn: boolean }
   | { type: "record-send"; record: SendRecord }
   | { type: "self-views"; tokens: string[]; ts: string }
+  | { type: "cancel-scheduled"; tokens: string[]; subjects: string[] }
   | { type: "get-config" }
   | { type: "start-split"; to: string[]; subject: string; bodyText: string } // replies "all" | "partial" | "none"
   | { type: "sent-chips" }
