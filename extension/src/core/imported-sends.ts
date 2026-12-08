@@ -9,7 +9,12 @@ import type { TrackedEmail } from "./types";
 export function pixelTokenIn(msg: GmailMessage, host: string): string | null {
   for (const part of textParts(msg.payload)) {
     if (part.mimeType !== "text/html") continue;
-    for (const [, src] of part.text.matchAll(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi)) {
+    // The Gmail connector drops <img> tags, so the pixel can also be a CSS background image.
+    const srcs = [
+      ...[...part.text.matchAll(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]),
+      ...[...part.text.matchAll(/url\(\s*["']?([^"')\s]+)/gi)].map((m) => m[1]),
+    ];
+    for (const src of srcs) {
       const token = trackerTokenFromSrc(src.replace(/&amp;/g, "&"), host);
       if (token) return token;
     }

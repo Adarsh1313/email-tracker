@@ -3,7 +3,7 @@
 Mail Claude sends through the Gmail connector skips the extension, so it has no pixel and no dashboard record. This adds both without giving Claude the Worker secret.
 
 ## Decisions
-- **Pixel:** `node scripts/track-html.mjs body.html [--sent-at ISO]` registers a token with the Worker (secret read from `worker/.dev.vars`, never printed) and prints the HTML with the pixel added. Claude sends that HTML with the connector's `send_message`.
+- **Pixel:** a CSS background image, because the Gmail connector strips <img> tags (found in testing). `node scripts/track-html.mjs body.html [--sent-at ISO]` registers a token with the Worker (secret read from `worker/.dev.vars`, never printed) and prints the HTML with the pixel added. Claude sends that HTML with the connector's `send_message`.
 - **Record:** Gmail sync (`importOutsideSends`) scans `in:sent newer_than:3d`, finds our pixel in the HTML, and creates the record (to, subject, time, thread). Messages already checked are remembered; the extension's own sends are skipped by token.
 - **Privacy:** the Worker still stores only tokens and opens. Recipient data comes from Gmail into the browser.
 - **Fail open:** if the script cannot register a token it exits non-zero; Claude tells the user and sends untracked only if they agree.

@@ -22,6 +22,10 @@ const pixel = `<img src="https://${HOST}/p/${TOKEN}.gif" width="1" height="1">`;
 
 describe("pixelTokenIn", () => {
   it("finds the token in a sent HTML body", () => expect(pixelTokenIn(msg(`<p>Hi</p>${pixel}`), HOST)).toBe(TOKEN));
+  it("finds a CSS background pixel", () => {
+    const bg = `<div style="width:1px;height:1px;background-image:url('https://${HOST}/p/${TOKEN}.gif')"></div>`;
+    expect(pixelTokenIn(msg(`<p>Hi</p>${bg}`), HOST)).toBe(TOKEN);
+  });
   it("is null without our pixel", () => {
     expect(pixelTokenIn(msg("<p>Hi</p>"), HOST)).toBeNull();
     expect(pixelTokenIn(msg(pixel), "other.workers.dev")).toBeNull();

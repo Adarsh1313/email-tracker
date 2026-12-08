@@ -46,8 +46,11 @@ export function newToken() {
   return randomBytes(16).toString("base64url");
 }
 
-/** The email body with our 1x1 pixel added just before </body>, or at the end. */
+/**
+ * The email body with our 1x1 pixel added just before </body>, or at the end. It is a CSS background
+ * image because the Gmail connector removes <img> tags that are not attachments.
+ */
 export function withPixel(html, host, token) {
-  const img = `<img src="https://${host}/p/${token}.gif" width="1" height="1" alt="">`;
-  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${img}</body>`) : html + img;
+  const px = `<div style="width:1px;height:1px;line-height:1px;font-size:1px;background-image:url('https://${host}/p/${token}.gif')">&nbsp;</div>`;
+  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${px}</body>`) : html + px;
 }
