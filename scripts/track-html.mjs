@@ -22,9 +22,13 @@ const host = (process.env.TRACKER_HOST || (existsSync(hostFile) ? readFileSync(h
   .trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
 if (!host) fail("Set TRACKER_HOST, or put the workers.dev host in scripts/.tracker-host (shown in the extension's Settings).");
 
-const vars = readFileSync(new URL("../worker/.dev.vars", import.meta.url), "utf8");
-const secret = vars.match(/^API_SECRET=(.+)$/m)?.[1].trim();
-if (!secret) fail("API_SECRET not found in worker/.dev.vars");
+// The deployed Worker's secret: scripts/.tracker-secret (gitignored), else worker/.dev.vars (local dev only).
+const secretFile = new URL("./.tracker-secret", import.meta.url);
+const devVars = new URL("../worker/.dev.vars", import.meta.url);
+const secret = existsSync(secretFile)
+  ? readFileSync(secretFile, "utf8").split(/\r?\n/)[0].trim()
+  : existsSync(devVars) ? readFileSync(devVars, "utf8").match(/^API_SECRET=(.+)$/m)?.[1].trim() : "";
+if (!secret) fail("No API secret: put the deployed one (extension Settings) in scripts/.tracker-secret.");
 
 const token = newToken();
 const res = await fetch(`https://${host}/api/tokens`, {

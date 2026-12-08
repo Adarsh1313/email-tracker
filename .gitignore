@@ -10,3 +10,4 @@ token.json
 wrangler.local.jsonc
 .setup-state.json
 scripts/.tracker-host
+scripts/.tracker-secret
