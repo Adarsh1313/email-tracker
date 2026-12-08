@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupRows } from "../../src/core/groups";
+import { byRecipient, groupRows } from "../../src/core/groups";
 import type { EmailRow } from "../../src/core/rows";
 import type { Status } from "../../src/core/types";
 
@@ -43,5 +43,22 @@ describe("groupRows", () => {
   it("lists who engaged", () => {
     const [g] = groupRows([row("a", "a@x.co", "opened", "g"), row("b", "b@x.co", "not_opened", "g"), row("c", "c@x.co", "replied", "g")]);
     expect(g.engaged.sort()).toEqual(["a@x.co", "c@x.co"]);
+  });
+});
+
+describe("byRecipient", () => {
+  it("puts every email to the same person in one conversation, newest first", () => {
+    const convs = byRecipient([
+      row("first", "Priya@Acme.io", "opened", undefined, "2026-11-01T10:00:00.000Z"),
+      row("other", "sam@x.co", "not_opened", undefined, "2026-11-02T10:00:00.000Z"),
+      row("nudge", "priya@acme.io", "replied", undefined, "2026-11-05T10:00:00.000Z"),
+    ]);
+    expect(convs.map((c) => c.emails.map((r) => r.email.id))).toEqual([["nudge", "first"], ["other"]]);
+    expect(convs[0].key).toBe("priya@acme.io");
+  });
+
+  it("keeps emails with no recipient apart", () => {
+    const noOne = (id: string) => ({ ...row(id, "", "opened"), email: { ...row(id, "", "opened").email, to: [] } });
+    expect(byRecipient([noOne("a"), noOne("b")]).length).toBe(2);
   });
 });

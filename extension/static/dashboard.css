@@ -185,6 +185,22 @@ svg.icon { width: var(--icon-size); height: var(--icon-size); stroke: currentCol
 .ledger .who { font-weight: var(--weight-medium); }
 .ledger .who small { display: block; color: var(--ink-faint); font-weight: var(--weight-regular); font-size: var(--text-caption); }
 .ledger td.time { color: var(--ink-muted); font-variant-numeric: var(--numeric); }
+/* Earlier emails to the same person sit under the newest one, toggled from the recipient cell. */
+.ledger .who-line { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.ledger .who-name { overflow: hidden; text-overflow: ellipsis; }
+.earlier-toggle {
+  all: unset; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: var(--space-1);
+  padding-inline: var(--space-2); height: var(--control-height-sm); border-radius: var(--radius-control);
+  font-size: var(--text-caption); font-weight: var(--weight-regular); color: var(--ink-muted); background: var(--paper-sunken);
+  transition: background-color var(--duration-hover) var(--ease-colour), color var(--duration-hover) var(--ease-colour);
+}
+.earlier-toggle:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+.earlier-toggle .icon { width: var(--text-caption); height: var(--text-caption); transition: transform var(--duration-hover) var(--ease-out); }
+.earlier-toggle[aria-expanded="true"] { color: var(--ink); }
+.earlier-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+@media (hover: hover) { .earlier-toggle:hover { color: var(--ink); background: var(--rule); } }
+.ledger tr:where(.is-earlier) { background: var(--paper-sunken); }
+.ledger td.who.is-earlier { padding-left: var(--space-5); color: var(--ink-faint); font-weight: var(--weight-regular); font-size: var(--text-caption); }
 /* Exact time as a faint second line under the relative time. */
 .ledger td.time time small, .timeline time small { display: block; color: var(--ink-faint); font-size: var(--text-caption); }
 .timeline time { text-align: right; }

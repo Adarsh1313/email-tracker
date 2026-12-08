@@ -42,3 +42,26 @@ export function groupRows(rows: EmailRow[]): EmailGroup[] {
   }
   return order.map(summarize);
 }
+
+/** Every email sent to the same recipients, so the dashboard can show one row per person. */
+export interface Conversation {
+  /** The recipients, lowercased and sorted. */
+  key: string;
+  /** Newest sent first; the first is the row the dashboard shows. */
+  emails: EmailRow[];
+}
+
+/** One conversation per recipient set, ordered by each one's newest email. Emails with no recipient stay alone. */
+export function byRecipient(rows: EmailRow[]): Conversation[] {
+  const byKey = new Map<string, EmailRow[]>();
+  for (const row of rows) {
+    const key = row.email.to.length ? row.email.to.map((a) => a.trim().toLowerCase()).sort().join(", ") : `#${row.email.id}`;
+    const list = byKey.get(key);
+    if (list) list.push(row);
+    else byKey.set(key, [row]);
+  }
+  const time = (r: EmailRow) => Date.parse(r.email.sentAt);
+  return [...byKey]
+    .map(([key, emails]) => ({ key, emails: emails.sort((a, b) => time(b) - time(a)) }))
+    .sort((a, b) => time(b.emails[0]) - time(a.emails[0]));
+}

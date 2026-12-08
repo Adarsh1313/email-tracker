@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   exactTimeShort,
+  filterConversations,
   filterRows,
   gmailUrl,
   needsFollowUp,
@@ -308,5 +309,23 @@ describe("gmailUrl", () => {
     expect(gmailUrl(e)).toBe(
       "https://mail.google.com/mail/u/0/#search/" + encodeURIComponent('in:sent to:priya@acme.io subject:"Quick question & more"'),
     );
+  });
+});
+
+describe("filterConversations", () => {
+  const all: EmailFilter = { view: "job", status: "all", role: "any", rangeDays: null, search: "" };
+  const nudge = row({ id: "nudge", sentAt: ago(1), subject: "Following up", status: "not_opened" });
+  const first = row({ id: "first", sentAt: ago(6), subject: "Platform role", status: "opened", firstOpenAt: ago(5) });
+  const conv = { key: "priya@acme.io", emails: [nudge, first] };
+  const kept = (f: Partial<EmailFilter>) => filterConversations([conv], { ...all, ...f }, NOW, 3).length;
+
+  it("filters on the newest email's status", () => {
+    expect(kept({ status: "not_opened" })).toBe(1);
+    expect(kept({ status: "opened" })).toBe(0);
+  });
+
+  it("finds a conversation by an earlier email's subject", () => {
+    expect(kept({ search: "platform" })).toBe(1);
+    expect(kept({ search: "nothing like it" })).toBe(0);
   });
 });

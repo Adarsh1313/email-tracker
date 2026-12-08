@@ -1,5 +1,6 @@
 // Pure view logic for the dashboard's Emails view: follow-up rule, filters,
 // sorting, relative times, the detail timeline and Gmail links.
+import type { Conversation } from "./groups";
 import type { EmailRow } from "./rows";
 import { normaliseSubject } from "./tags";
 import type { Classification, RoleType, Status, TrackedEmail } from "./types";
@@ -73,6 +74,14 @@ export function filterRows(rows: EmailRow[], filter: EmailFilter, now: number, f
       (filter.role === "any" || row.email.role === filter.role) &&
       Date.parse(row.email.sentAt) >= since &&
       matchesSearch(row, filter.search),
+  );
+}
+
+/** Filters on each conversation's newest email; search also matches its earlier emails. */
+export function filterConversations(convs: Conversation[], filter: EmailFilter, now: number, followUpDays: number): Conversation[] {
+  const rest = { ...filter, search: "" };
+  return convs.filter(
+    (c) => filterRows([c.emails[0]], rest, now, followUpDays).length > 0 && c.emails.some((r) => matchesSearch(r, filter.search)),
   );
 }
 

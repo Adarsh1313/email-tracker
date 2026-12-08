@@ -2,7 +2,7 @@
 import { loadDemoData } from "../demo";
 import {
   exactTimeShort,
-  filterRows,
+  filterConversations,
   gmailUrl,
   openCountLabel,
   repliedLine,
@@ -18,6 +18,7 @@ import {
   type StatusFilter,
   type View,
 } from "../core/emails-view";
+import { byRecipient, type Conversation } from "../core/groups";
 import { buildRows, type EmailRow } from "../core/rows";
 import type { EmailKind, RoleType, Status, TrackedEmail } from "../core/types";
 import { getColumns, saveColumns, type ColumnPrefs } from "../columns";
@@ -90,6 +91,8 @@ let loadSeq = 0;
 let lastTableHTML = "";
 /** Rows that changed recently, until when (ms): they keep the wash (and the landing stamp) across re-renders. */
 const liveUntil = new Map<string, number>();
+/** Conversations whose earlier emails are shown, by recipient key. */
+const expanded = new Set<string>();
 const landingUntil = new Map<string, number>();
 
 const tokenMs = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
@@ -142,17 +145,19 @@ async function load(): Promise<void> {
 
 // ---------- Table ----------
 
-function renderChips(now: number): void {
+const conversationsIn = (view: View) => byRecipient(rows.filter((r) => inView(r.email, view)));
+
+function renderChips(now: number, convs: Conversation[]): void {
   for (const chip of chips.querySelectorAll<HTMLButtonElement>(".chip")) {
     const status = chip.dataset.status as StatusFilter;
     chip.setAttribute("aria-checked", String(status === filter.status));
-    chip.querySelector(".count")!.textContent = String(filterRows(rows, { ...filter, status }, now, followUpDays).length);
+    chip.querySelector(".count")!.textContent = String(filterConversations(convs, { ...filter, status }, now, followUpDays).length);
   }
   // View counts ignore the other filters: they say how much lives in each list.
   for (const tab of viewTabs.querySelectorAll<HTMLButtonElement>(".chip")) {
     const view = tab.dataset.view as View;
     tab.setAttribute("aria-checked", String(view === filter.view));
-    tab.querySelector(".count")!.textContent = String(rows.filter((r) => inView(r.email, view)).length);
+    tab.querySelector(".count")!.textContent = String(conversationsIn(view).length);
   }
   // The first placement jumps; later filter changes slide.
   for (const group of [chips, viewTabs]) placeIndicator(group, group.querySelector<HTMLElement>(".indicator")!.style.width !== "");
@@ -167,14 +172,27 @@ function statusSubline(row: EmailRow): string {
   return parts.length ? `<small>${esc(parts.join(" · "))}</small>` : "";
 }
 
-function rowHTML(row: EmailRow, now: number): string {
+/** The recipient cell: who, plus the toggle for earlier emails; on an earlier email, its place in the conversation. */
+function whoHTML(conv: Conversation, index: number): string {
+  const { email } = conv.emails[index];
+  if (index > 0) return `<td class="who is-earlier">Email ${conv.emails.length - index} of ${conv.emails.length}</td>`;
+  const earlier = conv.emails.length - 1;
+  const open = expanded.has(conv.key);
+  const toggle = earlier
+    ? `<button type="button" class="earlier-toggle" data-toggle="${esc(conv.key)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} ${earlier} earlier email${earlier > 1 ? "s" : ""}">${earlier} earlier<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>`
+    : "";
+  return `<td class="who"><span class="who-line"><span class="who-name">${esc(email.to.join(", "))}</span>${toggle}</span><small>${esc(email.company)}</small></td>`;
+}
+
+function rowHTML(conv: Conversation, index: number, now: number): string {
+  const row = conv.emails[index];
   const { email } = row;
   const id = esc(email.id);
   const landing = isLanding(email.id, now);
-  const to = email.to.join(", ");
-  return `<tr data-id="${id}" tabindex="0" aria-selected="${email.id === selectedId}"${isLive(email.id, now) ? ' class="is-live"' : ""}>
+  const classes = [isLive(email.id, now) && "is-live", index > 0 && "is-earlier"].filter(Boolean).join(" ");
+  return `<tr data-id="${id}" tabindex="0" aria-selected="${email.id === selectedId}"${classes ? ` class="${classes}"` : ""}>
     <td><span class="status">${stamp(row.status, landing)}<span class="status-text"><span class="label">${LABEL[row.status]}</span>${statusSubline(row)}</span></span></td>
-    <td class="who">${esc(to)}<small>${esc(email.company)}</small></td>
+    ${whoHTML(conv, index)}
     <td class="subject">${esc(email.subject || "(no subject)")}${email.seedTest ? '<span class="seed">Seed test</span>' : ""}</td>
     <td class="time">${timeHTML(email.sentAt)}</td>
     <td class="time">${timeHTML(row.firstOpenAt)}</td>
@@ -190,15 +208,20 @@ function rowHTML(row: EmailRow, now: number): string {
 function render(): void {
   const now = Date.now();
   if (page === "stats") refreshStats();
-  renderChips(now);
+  const convs = conversationsIn(filter.view);
+  renderChips(now, convs);
   for (const th of table.querySelectorAll<HTMLElement>("th[data-sort]")) {
     if (th.dataset.sort === sortKey) th.setAttribute("aria-sort", sortDir === "asc" ? "ascending" : "descending");
     else th.removeAttribute("aria-sort");
   }
-  const visible = sortRows(filterRows(rows, filter, now, followUpDays), sortKey, sortDir);
+  // Sort conversations by their newest email; earlier emails follow it, newest first, when expanded.
+  const byHead = new Map(filterConversations(convs, filter, now, followUpDays).map((c) => [c.emails[0], c]));
+  const visible = sortRows([...byHead.keys()], sortKey, sortDir).map((head) => byHead.get(head)!);
 
   // Only touch the rows when they actually changed, so hover and running animations survive polls.
-  const html = visible.map((row) => rowHTML(row, now)).join("");
+  const html = visible
+    .flatMap((conv) => conv.emails.slice(0, expanded.has(conv.key) ? undefined : 1).map((_, i) => rowHTML(conv, i, now)))
+    .join("");
   if (html !== lastTableHTML) {
     lastTableHTML = html;
     // Re-rendering replaces the rows; keep keyboard focus on the same email.
@@ -499,6 +522,14 @@ $("clearFilters").addEventListener("click", () => {
 tbody.addEventListener("click", (e) => {
   const target = e.target as HTMLElement;
   const tr = target.closest<HTMLElement>("tr[data-id]");
+  const toggle = target.closest<HTMLElement>("[data-toggle]");
+  if (toggle) {
+    const key = toggle.dataset.toggle!;
+    if (!expanded.delete(key)) expanded.add(key);
+    render();
+    tbody.querySelector<HTMLElement>(`[data-toggle="${CSS.escape(key)}"]`)?.focus();
+    return;
+  }
   if (!tr) return;
   if (target.closest("[data-delete]")) void deleteEmail(tr.dataset.id!);
   else if (target.closest("[data-archive]")) void setArchived(tr.dataset.id!, !rowById(tr.dataset.id!)?.email.archivedAt);
