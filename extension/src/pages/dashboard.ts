@@ -166,9 +166,9 @@ function renderChips(now: number, convs: Conversation[]): void {
 const isLive = (id: string, now: number) => (liveUntil.get(id) ?? 0) > now;
 const isLanding = (id: string, now: number) => (landingUntil.get(id) ?? 0) > now;
 
-/** "by priya@acme.io · 3 times" under Opened; nothing for other statuses. */
-function statusSubline(row: EmailRow): string {
-  const parts = [openedBy(row), repliedLine(row), openCountLabel(row.openCount)].filter(Boolean);
+/** "by priya@acme.io · 3 times" under Opened; earlier emails skip the "by", the conversation row already names them. */
+function statusSubline(row: EmailRow, earlier = false): string {
+  const parts = [earlier ? null : openedBy(row), repliedLine(row), openCountLabel(row.openCount)].filter(Boolean);
   return parts.length ? `<small>${esc(parts.join(" · "))}</small>` : "";
 }
 
@@ -189,9 +189,12 @@ function rowHTML(conv: Conversation, index: number, now: number): string {
   const { email } = row;
   const id = esc(email.id);
   const landing = isLanding(email.id, now);
-  const classes = [isLive(email.id, now) && "is-live", index > 0 && "is-earlier"].filter(Boolean).join(" ");
+  // A conversation's rows read as one group: no rules inside it, only under its last row.
+  const open = expanded.has(conv.key) && conv.emails.length > 1;
+  const inGroup = open && index < conv.emails.length - 1;
+  const classes = [isLive(email.id, now) && "is-live", index > 0 && "is-earlier", inGroup && "in-group"].filter(Boolean).join(" ");
   return `<tr data-id="${id}" tabindex="0" aria-selected="${email.id === selectedId}"${classes ? ` class="${classes}"` : ""}>
-    <td><span class="status">${stamp(row.status, landing)}<span class="status-text"><span class="label">${LABEL[row.status]}</span>${statusSubline(row)}</span></span></td>
+    <td><span class="status">${stamp(row.status, landing)}<span class="status-text"><span class="label">${LABEL[row.status]}</span>${statusSubline(row, index > 0)}</span></span></td>
     ${whoHTML(conv, index)}
     <td class="subject">${esc(email.subject || "(no subject)")}${email.seedTest ? '<span class="seed">Seed test</span>' : ""}</td>
     <td class="time">${timeHTML(email.sentAt)}</td>
