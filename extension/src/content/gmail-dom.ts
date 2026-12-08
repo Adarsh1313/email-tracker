@@ -7,6 +7,14 @@ const SEL = {
   body: 'div[contenteditable="true"][g_editable="true"]',
   /** Send button (long-lived class names; tooltip as fallback). */
   send: 'div[role="button"].T-I.aoO, div[role="button"][data-tooltip^="Send"]',
+  /** Arrow next to Send that opens "Schedule send". */
+  moreSend: 'div[role="button"].T-I.hG',
+  /** Schedule send dialog (verified Dec 2026). Preset rows carry the time in .Ay; "Pick date & time" is .AM. */
+  scheduleDialog: 'div[role="dialog"].uW2Fw-bHo',
+  schedulePreset: '[role="menuitem"].Az:not(.AM)',
+  schedulePresetTime: ".Ay",
+  /** The date picker's "Schedule send" button; its date and time are the dialog's two text inputs. */
+  scheduleOk: 'button[data-mdc-dialog-action="ok"]',
   subjectInput: 'input[name="subjectbox"]',
   /** Hidden field in every compose's form, new or reopened from Drafts. */
   composeForm: 'input[name="composeid"]',
@@ -69,6 +77,33 @@ export function isSendButton(el: Element | null): HTMLElement | null {
   return (el?.closest<HTMLElement>(SEL.send)) ?? null;
 }
 
+export function isMoreSendButton(el: Element | null): boolean {
+  return !!el?.closest(SEL.moreSend);
+}
+
+/**
+ * The control that commits a Schedule send (a preset row, or the date picker's
+ * button) and the time it shows as text, or null when `el` is anything else.
+ */
+export function scheduleCommit(el: Element | null): { target: HTMLElement; timeText: string } | null {
+  const dialog = el?.closest(SEL.scheduleDialog);
+  if (!el || !dialog) return null;
+  const preset = el.closest<HTMLElement>(SEL.schedulePreset);
+  if (preset) return { target: preset, timeText: preset.querySelector(SEL.schedulePresetTime)?.textContent ?? "" };
+  const ok = el.closest<HTMLElement>(SEL.scheduleOk);
+  if (ok) {
+    const [date, time] = [...dialog.querySelectorAll<HTMLInputElement>('input[type="text"]')].map((i) => i.value);
+    return { target: ok, timeText: date && time ? `${date} ${time}` : "" };
+  }
+  return null;
+}
+
+/** Replays a click we held back on any element. */
+export function replayClick(el: HTMLElement): void {
+  const opts = { bubbles: true, cancelable: true, view: window };
+  for (const type of ["mousedown", "mouseup", "click"]) el.dispatchEvent(new MouseEvent(type, opts));
+}
+
 export function recipients(compose: Compose): string[] {
   const found = new Set<string>();
   for (const chip of compose.root.querySelectorAll<HTMLElement>(SEL.recipientChip)) {
@@ -106,10 +141,7 @@ export function appendPixel(compose: Compose, url: string): void {
 
 /** Replays a click on Send after we held it back. */
 export function clickSend(compose: Compose): void {
-  const opts = { bubbles: true, cancelable: true, view: window };
-  compose.sendButton.dispatchEvent(new MouseEvent("mousedown", opts));
-  compose.sendButton.dispatchEvent(new MouseEvent("mouseup", opts));
-  compose.sendButton.dispatchEvent(new MouseEvent("click", opts));
+  replayClick(compose.sendButton);
 }
 
 /** Image sources in rendered messages of the open thread (excludes compose bodies). */

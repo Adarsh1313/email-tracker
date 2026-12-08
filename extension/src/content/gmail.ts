@@ -1,6 +1,7 @@
 // Gmail content script: tracking toggle, send interception, self-views.
 import { normalizeSubject, pickChip, type ChipEntry } from "../core/chips";
 import { trackerTokenFromSrc } from "../core/pixel";
+import { scheduledAt } from "../core/schedule";
 import { send, type ComposeState, type ContentConfig, type PrepareSendResult } from "../messages";
 import * as gmail from "./gmail-dom";
 
@@ -142,12 +143,18 @@ async function renderToggle(compose: gmail.Compose) {
 
 // ---- Send interception -----------------------------------------------------
 
-async function prepareAndSend(compose: gmail.Compose) {
+/** A Schedule send held back: when it goes out, and how to let it through. */
+interface Scheduled {
+  sentAt: string;
+  release: () => void;
+}
+
+async function prepareAndSend(compose: gmail.Compose, schedule?: Scheduled) {
   if (inFlight.has(compose.root)) return;
   inFlight.add(compose.root);
   const to = gmail.recipients(compose);
   const subject = gmail.subject(compose);
-  if (splitArmed.has(compose.root) && to.length >= 2) {
+  if (!schedule && splitArmed.has(compose.root) && to.length >= 2) {
     const opened = await send<"all" | "partial" | "none">({ type: "start-split", to, subject, bodyText: gmail.bodyText(compose) }).catch(() => "none" as const);
     if (opened === "all" || opened === "partial") {
       inFlight.delete(compose.root);
@@ -161,7 +168,7 @@ async function prepareAndSend(compose: gmail.Compose) {
     // Fail open: fall through to a normal single send.
     toast("Couldn't split this email, so it was sent as one (max 5 recipients).");
   }
-  const sentAt = new Date().toISOString();
+  const sentAt = schedule?.sentAt ?? new Date().toISOString();
   let token: string | null = null;
   let failure: string | null = null;
   let result: PrepareSendResult | undefined;
@@ -196,10 +203,14 @@ async function prepareAndSend(compose: gmail.Compose) {
     // Fail open: the email always goes out.
     released.add(compose.root);
     inFlight.delete(compose.root);
-    gmail.clickSend(compose);
+    if (schedule) schedule.release();
+    else gmail.clickSend(compose);
     // If Gmail refuses the send (say, no recipients), the next attempt is held again.
     setTimeout(() => released.delete(compose.root), 1000);
-    if (failure) toast(FAILURE_TEXT[failure] ?? FAILURE_TEXT["tracker-unreachable"]);
+    if (failure) {
+      const text = FAILURE_TEXT[failure] ?? FAILURE_TEXT["tracker-unreachable"];
+      toast(schedule ? text.replace(/^Sent/, "Scheduled") : text);
+    }
   }
 }
 
@@ -235,6 +246,52 @@ document.addEventListener(
   },
   true,
 );
+
+// ---- Schedule send ---------------------------------------------------------
+// Gmail's Schedule send dialog sits outside the compose, so remember which
+// compose opened it (through the arrow next to Send). The row or button that
+// commits the schedule is held back like Send: pixel in, record saved with the
+// scheduled time, then the click goes through. Replayed clicks aren't trusted,
+// so the listener lets them pass.
+
+let scheduleCompose: gmail.Compose | null = null;
+
+for (const type of ["mousedown", "mouseup", "click"] as const) {
+  document.addEventListener(
+    type,
+    (e) => {
+      if (!e.isTrusted) return;
+      const el = e.target as Element;
+      if (gmail.isMoreSendButton(el)) {
+        scheduleCompose = gmail.composeForElement(el);
+        return;
+      }
+      holdSchedule(e, gmail.scheduleCommit(el));
+    },
+    true,
+  );
+}
+
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (!e.isTrusted || (e.key !== "Enter" && e.key !== " ")) return;
+    holdSchedule(e, gmail.scheduleCommit(e.target as Element));
+  },
+  true,
+);
+
+function holdSchedule(e: Event, commit: ReturnType<typeof gmail.scheduleCommit>) {
+  const compose = scheduleCompose;
+  if (!commit || !compose?.body.isConnected) return;
+  if (!extensionAlive()) return showDisconnected();
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.type !== "click" && e.type !== "keydown") return;
+  scheduleCompose = null;
+  const sentAt = scheduledAt(commit.timeText, Date.now()) ?? new Date().toISOString();
+  prepareAndSend(compose, { sentAt, release: () => gmail.replayClick(commit.target) });
+}
 
 // ---- Self-views: me reading my own tracked emails --------------------------
 
