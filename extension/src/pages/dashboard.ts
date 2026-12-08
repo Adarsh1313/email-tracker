@@ -174,19 +174,23 @@ function statusSubline(row: EmailRow, earlier = false): string {
   return parts.length ? `<small>${esc(parts.join(" · "))}</small>` : "";
 }
 
-/** The recipient cell: who, plus the toggle for earlier emails; on an earlier email, its place in the conversation. */
+/** The toggle for earlier emails, left of the status stamp; a blank slot keeps single-email rows aligned with it. */
+function toggleHTML(conv: Conversation): string {
+  const earlier = conv.emails.length - 1;
+  if (!earlier) return '<span class="earlier-toggle is-blank" aria-hidden="true"></span>';
+  const open = expanded.has(conv.key);
+  // Collapsed, a dot and the label say what the hidden emails hold, so an earlier reply or open is not missed.
+  const hidden = open ? null : earlierEngagement(conv);
+  const note = hidden ? `, ${EARLIER_FLAG[hidden]}` : "";
+  const label = `${open ? "Hide" : "Show"} ${earlier} earlier email${earlier > 1 ? "s" : ""}${note}`;
+  return `<button type="button" class="earlier-toggle${hidden ? " has-flag" : ""}" data-toggle="${esc(conv.key)}" aria-expanded="${open}" aria-label="${label}" title="${label}"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>`;
+}
+
+/** The recipient cell; on an earlier email, its place in the conversation. */
 function whoHTML(conv: Conversation, index: number): string {
   const { email } = conv.emails[index];
   if (index > 0) return `<td class="who is-earlier">Email ${conv.emails.length - index} of ${conv.emails.length}</td>`;
-  const earlier = conv.emails.length - 1;
-  const open = expanded.has(conv.key);
-  // Collapsed, the toggle says what the hidden emails hold, so an earlier reply or open is not missed.
-  const hidden = open ? null : earlierEngagement(conv);
-  const flag = hidden ? ` · ${EARLIER_FLAG[hidden]}` : "";
-  const toggle = earlier
-    ? `<button type="button" class="earlier-toggle${hidden ? " has-flag" : ""}" data-toggle="${esc(conv.key)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} ${earlier} earlier email${earlier > 1 ? "s" : ""}${hidden ? `, ${EARLIER_FLAG[hidden]}` : ""}">${earlier} earlier${flag}<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>`
-    : "";
-  return `<td class="who"><span class="who-line"><span class="who-name">${esc(email.to.join(", "))}</span>${toggle}</span><small>${esc(email.company)}</small></td>`;
+  return `<td class="who"><span class="who-name">${esc(email.to.join(", "))}</span><small>${esc(email.company)}</small></td>`;
 }
 
 function rowHTML(conv: Conversation, index: number, now: number): string {
@@ -199,7 +203,7 @@ function rowHTML(conv: Conversation, index: number, now: number): string {
   const inGroup = open && index < conv.emails.length - 1;
   const classes = [isLive(email.id, now) && "is-live", index > 0 && "is-earlier", inGroup && "in-group"].filter(Boolean).join(" ");
   return `<tr data-id="${id}" tabindex="0" aria-selected="${email.id === selectedId}"${classes ? ` class="${classes}"` : ""}>
-    <td><span class="status">${stamp(row.status, landing)}<span class="status-text"><span class="label">${LABEL[row.status]}</span>${statusSubline(row, index > 0)}</span></span></td>
+    <td><span class="status">${index === 0 ? toggleHTML(conv) : ""}${stamp(row.status, landing)}<span class="status-text"><span class="label">${LABEL[row.status]}</span>${statusSubline(row, index > 0)}</span></span></td>
     ${whoHTML(conv, index)}
     <td class="subject">${esc(email.subject || "(no subject)")}${email.seedTest ? '<span class="seed">Seed test</span>' : ""}</td>
     <td class="time">${timeHTML(email.sentAt)}</td>
