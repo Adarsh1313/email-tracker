@@ -2,9 +2,11 @@
 // sent emails to their threads, then checks those threads for replies and the
 // inbox for bounce notices. Matching logic lives in core/gmail-sync.
 import { backfillFrom, detectReply, matchBounce, matchThread, type GmailMessage } from "./core/gmail-sync";
+import { recordFromSentMessage } from "./core/imported-sends";
 import { prefillTags } from "./core/tags";
 import type { TrackedEmail } from "./core/types";
 import { db } from "./db";
+import { getSettings } from "./settings";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const DAY_MS = 86_400_000;
@@ -14,6 +16,7 @@ const MATCH_FOR_MS = 2 * DAY_MS;
 const REPLY_FOR_MS = 30 * DAY_MS;
 const SEARCH_SLACK_S = 10 * 60;
 const BOUNCES_SEEN_KEY = "bouncesSeen";
+const SENT_SEEN_KEY = "sentSeen";
 
 export interface GmailState {
   status: "disconnected" | "connected" | "reconnect";
@@ -125,6 +128,25 @@ async function checkBounces(emails: TrackedEmail[]): Promise<TrackedEmail[]> {
   return [...changed.values()];
 }
 
+/** Sent mail that carries our pixel but was not sent from Gmail's compose window (e.g. by Claude). */
+async function importOutsideSends(emails: TrackedEmail[]): Promise<TrackedEmail[]> {
+  const { trackerHost } = await getSettings();
+  if (!trackerHost) return [];
+  const known = new Set(emails.map((e) => e.token).filter((t): t is string => !!t));
+  const seen = new Set((await db.getMeta<string[]>(SENT_SEEN_KEY)) ?? []);
+  const imported: TrackedEmail[] = [];
+  for (const id of (await search("in:sent newer_than:3d", 50)).filter((i) => !seen.has(i))) {
+    const record = recordFromSentMessage(await getMessage(id), trackerHost, known);
+    if (record) {
+      imported.push(record);
+      known.add(record.token!);
+    }
+    seen.add(id);
+  }
+  await db.setMeta(SENT_SEEN_KEY, [...seen].slice(-300));
+  return imported;
+}
+
 let running: Promise<number> | null = null;
 
 /** Returns how many email records changed. Quietly does nothing until Gmail is connected. */
@@ -144,14 +166,16 @@ export function syncGmail(now = Date.now()): Promise<number> {
         const matched = await matchSent(email, taken);
         if (matched) updates.set(email.id, matched);
       }
-      for (const original of emails) {
+      const imported = await importOutsideSends(emails);
+      for (const email of imported) updates.set(email.id, email);
+      for (const original of [...emails, ...imported]) {
         const email = updates.get(original.id) ?? original;
         if (!email.threadId || !email.gmailMessageId || email.repliedAt || email.bouncedAt) continue;
         if (now - Date.parse(email.sentAt) > REPLY_FOR_MS) continue;
         const replied = await checkReply(email, state.address);
         if (replied) updates.set(email.id, replied);
       }
-      for (const bounced of await checkBounces(emails.map((e) => updates.get(e.id) ?? e))) {
+      for (const bounced of await checkBounces([...emails, ...imported].map((e) => updates.get(e.id) ?? e))) {
         updates.set(bounced.id, { ...(updates.get(bounced.id) ?? bounced), bouncedAt: bounced.bouncedAt });
       }
 

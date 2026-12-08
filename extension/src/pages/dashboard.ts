@@ -18,7 +18,7 @@ import {
   type StatusFilter,
   type View,
 } from "../core/emails-view";
-import { byRecipient, type Conversation } from "../core/groups";
+import { byRecipient, earlierEngagement, type Conversation } from "../core/groups";
 import { buildRows, type EmailRow } from "../core/rows";
 import type { EmailKind, RoleType, Status, TrackedEmail } from "../core/types";
 import { getColumns, saveColumns, type ColumnPrefs } from "../columns";
@@ -163,6 +163,8 @@ function renderChips(now: number, convs: Conversation[]): void {
   for (const group of [chips, viewTabs]) placeIndicator(group, group.querySelector<HTMLElement>(".indicator")!.style.width !== "");
 }
 
+const EARLIER_FLAG = { replied: "replied", opened: "opened", opened_uncertain: "maybe opened" } as const;
+
 const isLive = (id: string, now: number) => (liveUntil.get(id) ?? 0) > now;
 const isLanding = (id: string, now: number) => (landingUntil.get(id) ?? 0) > now;
 
@@ -178,8 +180,11 @@ function whoHTML(conv: Conversation, index: number): string {
   if (index > 0) return `<td class="who is-earlier">Email ${conv.emails.length - index} of ${conv.emails.length}</td>`;
   const earlier = conv.emails.length - 1;
   const open = expanded.has(conv.key);
+  // Collapsed, the toggle says what the hidden emails hold, so an earlier reply or open is not missed.
+  const hidden = open ? null : earlierEngagement(conv);
+  const flag = hidden ? ` · ${EARLIER_FLAG[hidden]}` : "";
   const toggle = earlier
-    ? `<button type="button" class="earlier-toggle" data-toggle="${esc(conv.key)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} ${earlier} earlier email${earlier > 1 ? "s" : ""}">${earlier} earlier<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>`
+    ? `<button type="button" class="earlier-toggle${hidden ? " has-flag" : ""}" data-toggle="${esc(conv.key)}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} ${earlier} earlier email${earlier > 1 ? "s" : ""}${hidden ? `, ${EARLIER_FLAG[hidden]}` : ""}">${earlier} earlier${flag}<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>`
     : "";
   return `<td class="who"><span class="who-line"><span class="who-name">${esc(email.to.join(", "))}</span>${toggle}</span><small>${esc(email.company)}</small></td>`;
 }

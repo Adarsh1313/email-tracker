@@ -65,3 +65,13 @@ export function byRecipient(rows: EmailRow[]): Conversation[] {
     .map(([key, emails]) => ({ key, emails: emails.sort((a, b) => time(b) - time(a)) }))
     .sort((a, b) => time(b.emails[0]) - time(a.emails[0]));
 }
+
+/** The strongest reply or open among a conversation's earlier emails, or null when none were engaged with. */
+export function earlierEngagement(conv: Conversation): "replied" | "opened" | "opened_uncertain" | null {
+  let best: "replied" | "opened" | "opened_uncertain" | null = null;
+  for (const { status } of conv.emails.slice(1)) {
+    if (status !== "replied" && status !== "opened" && status !== "opened_uncertain") continue;
+    if (!best || RANK[status] > RANK[best]) best = status;
+  }
+  return best;
+}

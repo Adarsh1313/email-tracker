@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byRecipient, groupRows } from "../../src/core/groups";
+import { byRecipient, earlierEngagement, groupRows } from "../../src/core/groups";
 import type { EmailRow } from "../../src/core/rows";
 import type { Status } from "../../src/core/types";
 
@@ -60,5 +60,20 @@ describe("byRecipient", () => {
   it("keeps emails with no recipient apart", () => {
     const noOne = (id: string) => ({ ...row(id, "", "opened"), email: { ...row(id, "", "opened").email, to: [] } });
     expect(byRecipient([noOne("a"), noOne("b")]).length).toBe(2);
+  });
+});
+
+describe("earlierEngagement", () => {
+  const conv = (...statuses: Status[]) =>
+    byRecipient(statuses.map((s, i) => row(`e${i}`, "a@x.co", s, undefined, `2026-11-0${9 - i}T10:00:00.000Z`)))[0];
+
+  it("ignores the newest email and reports the strongest earlier engagement", () => {
+    expect(earlierEngagement(conv("replied", "not_opened", "opened"))).toBe("opened");
+    expect(earlierEngagement(conv("not_opened", "opened", "replied"))).toBe("replied");
+  });
+
+  it("is null when no earlier email was opened or replied to", () => {
+    expect(earlierEngagement(conv("opened", "not_opened", "bounced"))).toBeNull();
+    expect(earlierEngagement(conv("opened"))).toBeNull();
   });
 });

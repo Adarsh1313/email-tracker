@@ -40,3 +40,14 @@ export function localWranglerConfig(committedJson, databaseId) {
   for (const db of config.d1_databases ?? []) db.database_id = databaseId;
   return JSON.stringify(config, null, 2) + "\n";
 }
+
+/** A tracker token: 128 random bits, URL-safe, 22 chars (same shape as the extension's). */
+export function newToken() {
+  return randomBytes(16).toString("base64url");
+}
+
+/** The email body with our 1x1 pixel added just before </body>, or at the end. */
+export function withPixel(html, host, token) {
+  const img = `<img src="https://${host}/p/${token}.gif" width="1" height="1" alt="">`;
+  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${img}</body>`) : html + img;
+}

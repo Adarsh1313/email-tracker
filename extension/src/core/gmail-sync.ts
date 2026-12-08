@@ -48,7 +48,7 @@ function decode(data: string): string {
 }
 
 /** Decoded text/plain and text/html parts, in tree order. */
-function textParts(part: GmailPart): { mimeType: string; text: string }[] {
+export function textParts(part: GmailPart): { mimeType: string; text: string }[] {
   if (part.parts?.length) return part.parts.flatMap(textParts);
   if ((part.mimeType === "text/plain" || part.mimeType === "text/html") && part.body?.data) {
     return [{ mimeType: part.mimeType, text: decode(part.body.data) }];

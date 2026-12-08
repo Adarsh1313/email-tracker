@@ -196,7 +196,7 @@ svg.icon { width: var(--icon-size); height: var(--icon-size); stroke: currentCol
 }
 .earlier-toggle:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
 .earlier-toggle .icon { width: var(--text-caption); height: var(--text-caption); transition: transform var(--duration-hover) var(--ease-out); }
-.earlier-toggle[aria-expanded="true"] { color: var(--ink); }
+.earlier-toggle.has-flag, .earlier-toggle[aria-expanded="true"] { color: var(--ink); }
 .earlier-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
 @media (hover: hover) { .earlier-toggle:hover { color: var(--ink); background: var(--rule); } }
 .ledger tr.in-group > td { border-bottom-color: transparent; }

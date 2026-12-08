@@ -9,3 +9,4 @@ token.json
 *.pem
 wrangler.local.jsonc
 .setup-state.json
+scripts/.tracker-host
