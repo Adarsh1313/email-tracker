@@ -24,6 +24,7 @@ These decisions override the PRD where they conflict.
 - Own views of the Sent copy → the extension suppresses those opens (better than a 3-min grace window).
 - Follow-ups → remove old pixels from quoted text; each touch in a thread gets a fresh token.
 - Forwards → opens by other people get counted; can't be avoided.
+- Quoted pixels (2026-12-09, Swym feedback) → replies quote earlier messages with our pixel, so one view of a later message re-fires every older pixel. Such opens are "quoted", not counted: fired within 15 s of a newer tracked email in the thread, or after their reply / my untracked send. Open count = sittings (renders within 30 min are one).
 
 ## Kept from PRD
 Open classification (human / automated / self / uncertain), the token format, the Worker API shape, the privacy rules (no recipient data, IP hash only), status precedence Bounced > Replied > Opened > Opened (uncertain) > Not opened.

@@ -14,7 +14,8 @@ export interface OpenEvent {
   registered_at?: string;
 }
 
-export type Classification = "human" | "automated" | "self" | "uncertain";
+/** "quoted": the pixel loaded inside a later message of the thread that quotes this one. */
+export type Classification = "human" | "automated" | "self" | "uncertain" | "quoted";
 
 /** Me viewing my own copy of a tracked email in Gmail. */
 export interface SelfView {

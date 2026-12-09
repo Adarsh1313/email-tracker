@@ -173,6 +173,7 @@ const OPEN_ITEM: Record<Classification, Pick<TimelineItem, "mark" | "label" | "f
   uncertain: { mark: "opened_uncertain", label: "Opened (uncertain): may be an Apple Mail preload", faded: false },
   automated: { mark: "untracked", label: "Automated open (scanner or prefetch), not counted", faded: true },
   self: { mark: "self", label: "Your own view, ignored", faded: true },
+  quoted: { mark: "untracked", label: "Loaded inside a later message in the thread, not counted", faded: true },
 };
 
 const MARKED_AS_ME = { mark: "self", label: "Marked as you", faded: true } as const;
